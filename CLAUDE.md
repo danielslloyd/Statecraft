@@ -34,7 +34,7 @@ Two ironclad design rules:
 | `js/subterfuge-ui.js`, `js/conquest-ui.js` | Mode controllers: click state machines + side-panel rendering |
 | `js/main.js` | Menu, screen switching, `app` shell object passed to mode UIs, localStorage autosave/resume (one slot per mode) and display prefs |
 | `maps/*.js` | **Generated** map data — never edit by hand |
-| `tools/gen-maps.js` | Map generator: seeds + adjacency → Voronoi polygons → `maps/*.js` |
+| `tools/gen-maps.js` | Map generator: seeds + adjacency → Voronoi polygons → `maps/*.js`. The Conquest world map uses a coastline solver (seed/radius relaxation) so land borders match the graph exactly; sea crossings are listed in `WORLD_SEA_ROUTES` |
 | `tests/smoke.js` | Headless tests: map validation, adjudication cases, full bot-vs-bot games with invariant checks |
 | `MAP_REQUIREMENTS.md` | Map format spec (the MUSTs are what `validateMap` enforces) |
 

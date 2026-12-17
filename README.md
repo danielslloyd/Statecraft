@@ -25,6 +25,10 @@ No build step, no dependencies: open `index.html` in a browser.
   always drawn as dashed lines.
 - Subterfuge: click a unit, pick an order type, click the highlighted
   targets. Unordered units hold. Submit to resolve the turn.
+- Conquest: territories that share a border are connected; dashed lines are
+  sea routes (Alaska–Kamchatka wraps around the map edge). Coloured outlines
+  mark continents. To attack, click one of your territories, click an enemy
+  neighbour, then **Roll once** or **Attack until done**; fortify the same way.
 - Conquest: **Troop icons** (top right) adds figures beside each army count
   (soldier = 1, horse = 5, cannon = 10). Card sets show up as one-click
   **Trade** buttons at the start of your turn; with 5+ cards you must trade
