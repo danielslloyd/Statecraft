@@ -1,4 +1,4 @@
-// Game Logic for Diplomacy
+// Game Logic for Subterfuge
 
 class GameState {
     constructor() {
@@ -89,7 +89,7 @@ class GameState {
             holds: []
         };
 
-        // Simple order resolution (simplified Diplomacy rules)
+        // Simple order resolution (simplified Subterfuge rules)
         // In a full implementation, this would be much more complex
 
         // 1. Calculate support strengths

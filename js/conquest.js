@@ -1,16 +1,16 @@
-// Risk engine. Map-agnostic: runs on any map that passes MapCore.validateMap
-// with a risk layer. Classic rules: territory deal, reinforcements
+// Conquest engine. Map-agnostic: runs on any map that passes MapCore.validateMap
+// with a conquest layer. Classic rules: territory deal, reinforcements
 // (max(3, territories/3) + continent bonuses), card sets with escalating
 // values, 3v2 dice combat, one fortify move along a friendly path.
 
-const RISK_CARD_VALUES = [4, 6, 8, 10, 12, 15] // then +5 each
+const CONQUEST_CARD_VALUES = [4, 6, 8, 10, 12, 15] // then +5 each
 
-class RiskGame {
+class ConquestGame {
     constructor(map, players, options = {}) {
         const check = MapCore.validateMap(map)
         if (!check.ok) throw new Error('invalid map: ' + check.errors.join('; '))
-        if (!map.modes.includes('risk')) throw new Error('map does not support risk')
-        if (players.length < 2 || players.length > 6) throw new Error('risk needs 2-6 players')
+        if (!map.modes.includes('conquest')) throw new Error('map does not support conquest')
+        if (players.length < 2 || players.length > 6) throw new Error('conquest needs 2-6 players')
 
         this.map = map
         this.adj = MapCore.buildAdjacency(map)
@@ -73,7 +73,7 @@ class RiskGame {
     currentPlayer() { return this.players[this.currentIndex] }
     territoriesOf(pid) { return this.territoryIds.filter(t => this.state[t].owner === pid) }
     continentsOf(pid) {
-        return Object.entries(this.map.risk.continents)
+        return Object.entries(this.map.conquest.continents)
             .filter(([, c]) => c.territories.every(t => this.state[t].owner === pid))
             .map(([cid]) => cid)
     }
@@ -81,14 +81,14 @@ class RiskGame {
     reinforcementsFor(pid) {
         const base = Math.max(3, Math.floor(this.territoriesOf(pid).length / 3))
         const bonus = this.continentsOf(pid)
-            .reduce((sum, cid) => sum + this.map.risk.continents[cid].bonus, 0)
+            .reduce((sum, cid) => sum + this.map.conquest.continents[cid].bonus, 0)
         return base + bonus
     }
 
     nextTradeValue() {
-        return this.tradeCount < RISK_CARD_VALUES.length
-            ? RISK_CARD_VALUES[this.tradeCount]
-            : RISK_CARD_VALUES[RISK_CARD_VALUES.length - 1] + 5 * (this.tradeCount - RISK_CARD_VALUES.length + 1)
+        return this.tradeCount < CONQUEST_CARD_VALUES.length
+            ? CONQUEST_CARD_VALUES[this.tradeCount]
+            : CONQUEST_CARD_VALUES[CONQUEST_CARD_VALUES.length - 1] + 5 * (this.tradeCount - CONQUEST_CARD_VALUES.length + 1)
     }
 
     tradeableSets(cards) {
@@ -277,11 +277,29 @@ class RiskGame {
     }
 
     _log(text) { this.log.push({ round: this.round, text }) }
+
+    // ---- persistence ----
+
+    // Plain-JSON snapshot of everything except the map, adjacency and rng.
+    serialize() {
+        const { map, adj, rng, ...rest } = this
+        return JSON.parse(JSON.stringify({ ...rest, winner: this.winner ? this.winner.id : null }))
+    }
+
+    static restore(map, data, options = {}) {
+        const game = Object.create(ConquestGame.prototype)
+        Object.assign(game, JSON.parse(JSON.stringify(data)))
+        game.map = map
+        game.adj = MapCore.buildAdjacency(map)
+        game.rng = options.rng || Math.random
+        game.winner = data.winner === null ? null : game.players[data.winner]
+        return game
+    }
 }
 
 // ---- bot ----
 
-class RiskBot {
+class ConquestBot {
     constructor(game, pid) {
         this.game = game
         this.pid = pid
@@ -378,5 +396,5 @@ class RiskBot {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { RiskGame, RiskBot, RISK_CARD_VALUES }
+    module.exports = { ConquestGame, ConquestBot, CONQUEST_CARD_VALUES }
 }

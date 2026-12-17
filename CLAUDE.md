@@ -2,12 +2,13 @@
 
 ## Project Overview
 
-**Statecraft** hosts two board-game modes — a **Diplomacy** clone and a
-**Risk** clone — that both run on arbitrary polygon maps with an explicit
+**Statecraft** hosts two board-game modes — **Subterfuge** (simultaneous
+orders, supports, convoys) and **Conquest** (dice combat, continents, cards) —
+that both run on arbitrary polygon maps with an explicit
 connection graph. Vanilla JavaScript + SVG, no build tools, no dependencies.
 Open `index.html` in a browser to play.
 
-The previous (canvas-based, Diplomacy-only) implementation lives untouched in
+The previous (canvas-based, Subterfuge-only) implementation lives untouched in
 `legacy/`, including its web/SMS servers. Don't extend it; it exists for
 reference only.
 
@@ -18,8 +19,8 @@ Two ironclad design rules:
 1. **The graph is the source of truth.** All legality (moves, attacks,
    supports, convoys, fortify paths) is decided by the map's `edges` list.
    Polygons are presentation only; nothing is ever inferred from geometry.
-2. **Engines are UI-free and browser-free.** `js/diplomacy.js` and
-   `js/risk.js` (plus `js/mapcore.js`) run headless under Node — that's how
+2. **Engines are UI-free and browser-free.** `js/subterfuge.js` and
+   `js/conquest.js` (plus `js/mapcore.js`) run headless under Node — that's how
    the tests work. Keep DOM code in `js/board.js`, `js/*-ui.js`, `js/main.js`.
 
 ### Files
@@ -28,10 +29,10 @@ Two ironclad design rules:
 |------|------|
 | `js/mapcore.js` | `MapCore.validateMap` (enforces MAP_REQUIREMENTS.md), adjacency building, BFS, point-in-polygon |
 | `js/board.js` | `Board`: SVG renderer. Static layers (polygons, dashed route lines, labels, graph overlay) built once; dynamic scene (`fills/highlights/markers/units/badges/arrows`) re-rendered declaratively via `board.render(scene)` |
-| `js/diplomacy.js` | `DiplomacyGame` (state machine: orders → retreats → builds), iterative adjudicator, `DiplomacyBot` |
-| `js/risk.js` | `RiskGame` (reinforce → attack → fortify), dice, cards, continents, `RiskBot` |
-| `js/dip-ui.js`, `js/risk-ui.js` | Mode controllers: click state machines + side-panel rendering |
-| `js/main.js` | Menu, screen switching, `app` shell object passed to mode UIs |
+| `js/subterfuge.js` | `SubterfugeGame` (state machine: orders → retreats → builds), iterative adjudicator, `SubterfugeBot` |
+| `js/conquest.js` | `ConquestGame` (reinforce → attack → fortify), dice, cards, continents, `ConquestBot` |
+| `js/subterfuge-ui.js`, `js/conquest-ui.js` | Mode controllers: click state machines + side-panel rendering |
+| `js/main.js` | Menu, screen switching, `app` shell object passed to mode UIs, localStorage autosave/resume (one slot per mode) and display prefs |
 | `maps/*.js` | **Generated** map data — never edit by hand |
 | `tools/gen-maps.js` | Map generator: seeds + adjacency → Voronoi polygons → `maps/*.js` |
 | `tests/smoke.js` | Headless tests: map validation, adjudication cases, full bot-vs-bot games with invariant checks |
@@ -40,12 +41,12 @@ Two ironclad design rules:
 ### Map format (summary — full spec in MAP_REQUIREMENTS.md)
 
 ```js
-{ id, name, modes: ['diplomacy'|'risk'], width, height,
+{ id, name, modes: ['subterfuge'|'conquest'], width, height,
   territories: { tid: { name, terrain: 'land'|'coast'|'sea', center, polygon } },
   edges: [[a, b], ...],              // undirected, deduped, connected
-  diplomacy: { powers, supplyCenters, homeCenters, startingUnits,
+  subterfuge: { powers, supplyCenters, homeCenters, startingUnits,
                victorySupplyCenters, startYear },
-  risk: { continents: { cid: { name, bonus, color, territories } } } }
+  conquest: { continents: { cid: { name, bonus, color, territories } } } }
 ```
 
 Maps register themselves in `window.STATECRAFT_MAPS` (and `module.exports`
@@ -65,12 +66,20 @@ are re-validated at startup and failures are logged there.
 
 There is no test framework; `tests/smoke.js` is plain Node with a local
 `assert`. Extend it when you touch adjudication or engine rules — the
-existing style is: set up a `DiplomacyGame` with a seeded RNG, issue orders,
+existing style is: set up a `SubterfugeGame` with a seeded RNG, issue orders,
 resolve, assert territories.
+
+### Saved games
+
+Engines expose `serialize()` (plain JSON, no map/adjacency/rng) and
+`static restore(map, data, options)`. Mode UIs implement `snapshot()`,
+`summary()` and `isOver()` and call `app.autosave()` at the end of
+`renderAll()`. Bump `SAVE_VERSION` in `js/main.js` if engine state changes
+shape; older saves are then ignored.
 
 ## Rules fidelity notes
 
-Diplomacy adjudicator (`_adjudicateOnce`) implements: strength comparison
+Subterfuge adjudicator (`_adjudicateOnce`) implements: strength comparison
 with supports, support cutting (not from the attacked province, never by own
 power), no self-dislodgement, supports-from-defender's-power don't count
 toward dislodging it, head-to-head battles, movement cycles (rotations
@@ -80,7 +89,7 @@ origin + standoff provinces), builds only in owned vacant home centers.
 Deliberate simplifications — keep them unless asked: no split coasts;
 fleet movement allowed between any two adjacent non-inland territories;
 convoy paradoxes resolve by disrupting the convoy; no forced mid-battle card
-trades in Risk; no 2-player Risk neutral armies.
+trades in Conquest; no 2-player Conquest neutral armies.
 
 ## Conventions
 
@@ -99,3 +108,5 @@ trades in Risk; no 2-player Risk neutral armies.
 - Don't infer adjacency from polygon geometry
 - Don't add build tooling or frameworks unless explicitly requested
 - Don't resurrect `legacy/` code paths
+- Don't use trademarked game names anywhere (UI, code, docs, file names);
+  the modes are Subterfuge and Conquest

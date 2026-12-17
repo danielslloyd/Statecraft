@@ -1,8 +1,8 @@
-# SMS-Based Diplomacy Game - Implementation Summary
+# SMS-Based Subterfuge Game - Implementation Summary
 
 ## Overview
 
-A complete SMS-based multiplayer system for the Diplomacy board game. Players can join games, submit moves via text messages, receive board updates as images, and coordinate strategies all through SMS.
+A complete SMS-based multiplayer system for the Subterfuge board game. Players can join games, submit moves via text messages, receive board updates as images, and coordinate strategies all through SMS.
 
 ## Architecture
 
@@ -18,7 +18,7 @@ A complete SMS-based multiplayer system for the Diplomacy board game. Players ca
                                                    ▼                    ▼                    ▼
                                             ┌─────────────┐    ┌──────────────┐    ┌──────────────┐
                                             │ Move Parser │    │ Game Logic   │    │ Image Gen    │
-                                            │ (AI-based)  │    │ (Diplomacy)  │    │ (Canvas)     │
+                                            │ (AI-based)  │    │ (Subterfuge)  │    │ (Canvas)     │
                                             └─────────────┘    └──────────────┘    └──────────────┘
 ```
 
@@ -29,7 +29,7 @@ A complete SMS-based multiplayer system for the Diplomacy board game. Players ca
 **Purpose:** Parse SMS text into game moves with intelligent error correction.
 
 **Features:**
-- **Concise notation** - Supports standard Diplomacy notation (PAR-BUR, MUN H, etc.)
+- **Concise notation** - Supports standard Subterfuge notation (PAR-BUR, MUN H, etc.)
 - **Fuzzy matching** - Auto-corrects typos using Levenshtein distance
 - **Case insensitive** - Accepts any capitalization
 - **Flexible formats** - Multiple ways to express the same move
@@ -180,7 +180,7 @@ if (typeof module !== 'undefined' && module.exports) {
 - Auto-start when all players confirm
 
 ### ✅ Intelligent Move Parsing
-- Standard Diplomacy notation
+- Standard Subterfuge notation
 - Fuzzy province name matching
 - Multiple format support
 - Error correction with suggestions
@@ -327,7 +327,7 @@ node test-parser.js
 2. **Redis** - Session/cache management
 3. **Automated turns** - Cron jobs for deadlines
 4. **Authentication** - PIN codes or OAuth
-5. **Full Diplomacy** - Build/retreat phases
+5. **Full Subterfuge** - Build/retreat phases
 6. **Monitoring** - Error tracking, analytics
 7. **Load balancing** - Multi-server support
 8. **Message queue** - Bull/RabbitMQ for SMS
@@ -342,7 +342,7 @@ Add PostgreSQL + Redis
   ↓
 Implement turn timers
   ↓
-Add full Diplomacy rules
+Add full Subterfuge rules
   ↓
 Multi-tenant architecture
   ↓
@@ -414,7 +414,7 @@ sms-server/
 ### High Priority:
 1. **Database integration** - Persistent storage
 2. **Turn timers** - Automatic deadlines
-3. **Build/Retreat phases** - Full Diplomacy rules
+3. **Build/Retreat phases** - Full Subterfuge rules
 4. **Error recovery** - Handle failed SMS delivery
 
 ### Medium Priority:
@@ -431,7 +431,7 @@ sms-server/
 
 ## Conclusion
 
-This implementation provides a fully functional SMS-based Diplomacy game system with:
+This implementation provides a fully functional SMS-based Subterfuge game system with:
 
 ✅ Complete player workflow (join → play → win)
 ✅ Intelligent move parsing with error correction

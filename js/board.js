@@ -25,9 +25,11 @@ class Board {
         this.svg.appendChild(this.defs)
         this._buildArrowMarkers()
 
-        // static layers (built once) then dynamic layers (rebuilt per render)
+        // static layers (built once) then dynamic layers (rebuilt per render).
+        // The graph overlay sits under orders, labels and pieces so unit
+        // counts stay readable when it is on.
         this.layers = {}
-        for (const name of ['base', 'routes', 'highlight', 'markers', 'arrows', 'labels', 'pieces', 'graph']) {
+        for (const name of ['base', 'routes', 'highlight', 'graph', 'markers', 'arrows', 'labels', 'figures', 'pieces']) {
             this.layers[name] = el('g', { class: `layer-${name}` })
             this.svg.appendChild(this.layers[name])
         }
@@ -134,7 +136,7 @@ class Board {
     onTerritoryClick(fn) { this.clickHandler = fn }
     onTerritoryHover(fn) { this.hoverHandler = fn }
 
-    // scene: { fills, highlights, markers, units, badges, arrows }
+    // scene: { fills, highlights, markers, units, badges, arrows, figures }
     render(scene = {}) {
         const fills = scene.fills || {}
         for (const tid of Object.keys(this.polys)) {
@@ -173,6 +175,9 @@ class Board {
             }))
         }
 
+        clear(this.layers.figures)
+        for (const f of scene.figures || []) this._drawFigures(f)
+
         clear(this.layers.pieces)
         for (const u of scene.units || []) {
             const [cx, cy] = this.map.territories[u.territory].center
@@ -204,6 +209,62 @@ class Board {
             g.appendChild(label)
             this.layers.pieces.appendChild(g)
         }
+    }
+
+    // A row of troop icons centred above the territory's badge.
+    // f: { territory, kinds: ['artillery'|'cavalry'|'infantry', ...], color, more }
+    _drawFigures(f) {
+        const [cx, cy] = this.map.territories[f.territory].center
+        const widths = f.kinds.map(k => FIGURE_SHAPES[k].width)
+        const gap = 2
+        const moreWidth = f.more ? 9 : 0
+        const total = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1) + moreWidth
+        let x = cx - total / 2
+        const baseY = cy - 16
+        const g = el('g', { class: 'figures' })
+        f.kinds.forEach((kind, i) => {
+            const shape = FIGURE_SHAPES[kind]
+            const fig = el('g', {
+                transform: `translate(${x + widths[i] / 2} ${baseY})`,
+                class: `figure figure-${kind}`
+            })
+            for (const [tag, attrs] of shape.parts) fig.appendChild(el(tag, { ...attrs, fill: f.color }))
+            g.appendChild(fig)
+            x += widths[i] + gap
+        })
+        if (f.more) {
+            const plus = el('text', { x: x + 3, y: baseY - 3, class: 'figure-more' })
+            plus.textContent = '+'
+            g.appendChild(plus)
+        }
+        this.layers.figures.appendChild(g)
+    }
+}
+
+// Troop icon outlines, drawn with the origin at bottom-centre.
+const FIGURE_SHAPES = {
+    infantry: {
+        width: 9,
+        parts: [
+            ['circle', { cx: 0, cy: -13, r: 2.8 }],
+            ['path', { d: 'M -3.6 -9.6 L 3.6 -9.6 L 4.4 -4 L 2.2 -4 L 2.4 0 L 0.5 0 L 0 -3.6 L -0.5 0 L -2.4 0 L -2.2 -4 L -4.4 -4 Z' }]
+        ]
+    },
+    cavalry: {
+        width: 16,
+        parts: [
+            ['path', { d: 'M -7.5 -7 Q -6 -10 0 -9.4 L 3.4 -9.4 L 5.6 -13.6 L 7.6 -13.2 L 8 -9.8 L 6.8 -8.6 L 5.2 -9 L 4.6 -5.6 L 4.6 0 L 2.8 0 L 2.6 -4.6 L -3.8 -4.6 L -4.6 0 L -6.4 0 L -6 -5 Z' }],
+            ['circle', { cx: -0.6, cy: -15, r: 2.3 }],
+            ['path', { d: 'M -2.6 -12.6 L 1.4 -12.6 L 1.4 -9.2 L -2.6 -9.2 Z' }]
+        ]
+    },
+    artillery: {
+        width: 17,
+        parts: [
+            ['path', { d: 'M -8.5 -5.6 L 7.4 -12.6 L 8.5 -10 L -7.2 -2.8 Z' }],
+            ['path', { d: 'M -1 -3 L -8 0 L -8.6 -1.4 L -1.6 -4.4 Z' }],
+            ['circle', { cx: 0, cy: -4.4, r: 4.2 }]
+        ]
     }
 }
 

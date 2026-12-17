@@ -4,8 +4,8 @@
 // Run with: node tests/smoke.js
 
 global.MapCore = require('../js/mapcore.js')
-const { DiplomacyGame, DiplomacyBot } = require('../js/diplomacy.js')
-const { RiskGame, RiskBot } = require('../js/risk.js')
+const { SubterfugeGame, SubterfugeBot } = require('../js/subterfuge.js')
+const { ConquestGame, ConquestBot } = require('../js/conquest.js')
 
 const europeMap = require('../maps/classic-europe.js')
 const worldMap = require('../maps/classic-world.js')
@@ -45,11 +45,11 @@ const disconnected = JSON.parse(JSON.stringify(worldMap))
 disconnected.edges = disconnected.edges.filter(([a, b]) => a !== 'japan' && b !== 'japan')
 assert(!MapCore.validateMap(disconnected).ok, 'disconnected graph should fail validation')
 
-// ---- diplomacy unit tests ----
+// ---- subterfuge unit tests ----
 
-console.log('== diplomacy adjudication ==')
+console.log('== subterfuge adjudication ==')
 {
-    const g = new DiplomacyGame(europeMap, { rng: seededRng(1) })
+    const g = new SubterfugeGame(europeMap, { rng: seededRng(1) })
     // basic bounce: A par -> bur, A mun -> bur
     const par = g.unitAt('par'), mun = g.unitAt('mun')
     g.setOrder(par.id, { type: 'move', to: 'bur' })
@@ -58,7 +58,7 @@ console.log('== diplomacy adjudication ==')
     assert(par.territory === 'par' && mun.territory === 'mun', 'equal-strength moves should bounce')
 }
 {
-    const g = new DiplomacyGame(europeMap, { rng: seededRng(1) })
+    const g = new SubterfugeGame(europeMap, { rng: seededRng(1) })
     // supported attack dislodges: A par -> bur supported by A mar; A mun -> bur
     const par = g.unitAt('par'), mar = g.unitAt('mar'), mun = g.unitAt('mun')
     g.setOrder(par.id, { type: 'move', to: 'bur' })
@@ -69,7 +69,7 @@ console.log('== diplomacy adjudication ==')
     assert(mun.territory === 'mun', 'unsupported competitor should bounce')
 }
 {
-    const g = new DiplomacyGame(europeMap, { rng: seededRng(1) })
+    const g = new SubterfugeGame(europeMap, { rng: seededRng(1) })
     // supported move into empty territory beats an unsupported competitor:
     // A mun -> tyr supported by A vie (cross-power support), vs A ven -> tyr
     const ven = g.unitAt('ven'), vie = g.unitAt('vie'), mun = g.unitAt('mun')
@@ -81,7 +81,7 @@ console.log('== diplomacy adjudication ==')
     assert(ven.territory === 'ven', 'weaker competitor bounces')
 }
 {
-    const g = new DiplomacyGame(europeMap, { rng: seededRng(1) })
+    const g = new SubterfugeGame(europeMap, { rng: seededRng(1) })
     // head-to-head: equal strength, both stay
     const vie = g.unitAt('vie'), ven = g.unitAt('ven')
     g.setOrder(vie.id, { type: 'move', to: 'tyr' })
@@ -95,7 +95,7 @@ console.log('== diplomacy adjudication ==')
 }
 {
     // dislodgement produces a retreat phase
-    const g = new DiplomacyGame(europeMap, { rng: seededRng(1) })
+    const g = new SubterfugeGame(europeMap, { rng: seededRng(1) })
     const vie = g.unitAt('vie'), ven = g.unitAt('ven')
     g.setOrder(vie.id, { type: 'move', to: 'tyr' })
     g.resolve() // spring: Austria occupies Tyrolia
@@ -115,7 +115,7 @@ console.log('== diplomacy adjudication ==')
 }
 {
     // convoy: England London army convoyed across the Channel
-    const g = new DiplomacyGame(europeMap, { rng: seededRng(1) })
+    const g = new SubterfugeGame(europeMap, { rng: seededRng(1) })
     const lvp = g.unitAt('lvp'), lon = g.unitAt('lon')
     g.setOrder(lvp.id, { type: 'move', to: 'wal' })
     g.resolve()
@@ -134,12 +134,12 @@ console.log('== diplomacy adjudication ==')
     assert(wal.territory === 'wal', 'convoyed attack vs holder should bounce at 1v1')
 }
 
-// ---- diplomacy full game ----
+// ---- subterfuge full game ----
 
-console.log('== diplomacy bot game ==')
+console.log('== subterfuge bot game ==')
 {
-    const g = new DiplomacyGame(europeMap, { rng: seededRng(42) })
-    const bots = g.powers.map(p => new DiplomacyBot(g, p))
+    const g = new SubterfugeGame(europeMap, { rng: seededRng(42) })
+    const bots = g.powers.map(p => new SubterfugeBot(g, p))
     let steps = 0
     while (!g.winner && g.year < 1931 && steps++ < 500) {
         if (g.phase === 'orders') {
@@ -171,9 +171,9 @@ console.log('== diplomacy bot game ==')
     assert(steps > 10, 'game should progress')
 }
 
-// ---- risk full game ----
+// ---- conquest full game ----
 
-console.log('== risk bot game ==')
+console.log('== conquest bot game ==')
 {
     const players = [
         { name: 'Red', color: '#c0392b', isBot: true },
@@ -181,7 +181,7 @@ console.log('== risk bot game ==')
         { name: 'Green', color: '#27ae60', isBot: true },
         { name: 'Purple', color: '#8e44ad', isBot: true }
     ]
-    const g = new RiskGame(worldMap, players, { rng: seededRng(7) })
+    const g = new ConquestGame(worldMap, players, { rng: seededRng(7) })
 
     // setup invariants
     let total = 0
@@ -192,7 +192,7 @@ console.log('== risk bot game ==')
     }
     assert(total === 4 * 30, `initial armies should be 120, got ${total}`)
 
-    const bots = players.map((_, i) => new RiskBot(g, i))
+    const bots = players.map((_, i) => new ConquestBot(g, i))
     let turns = 0
     while (!g.winner && turns++ < 2000) {
         bots[g.currentPlayer().id].takeTurn()
@@ -202,7 +202,50 @@ console.log('== risk bot game ==')
         }
     }
     console.log(`  ${turns} turns; winner=${g.winner ? g.winner.name : 'none'}; round=${g.round}`)
-    assert(g.winner || g.round > 3, 'risk game should progress')
+    assert(g.winner || g.round > 3, 'conquest game should progress')
+}
+
+// ---- save / restore ----
+
+console.log('== persistence ==')
+{
+    // Subterfuge: snapshot mid-retreat (live unit refs matter there), then
+    // play the original and the restored copy forward with identical rngs.
+    const stepSub = (g, bots) => {
+        if (g.phase === 'orders') { bots.forEach(b => b.submitOrders()); g.resolve() }
+        else if (g.phase === 'retreats') { bots.forEach(b => b.submitRetreats()); g.resolveRetreats() }
+        else if (g.phase === 'builds') { bots.forEach(b => b.submitAdjustments()); g.resolveBuilds() }
+    }
+    const a = new SubterfugeGame(europeMap, { rng: seededRng(42) })
+    const botsA = a.powers.map(p => new SubterfugeBot(a, p))
+    let guard = 0
+    while (a.phase !== 'retreats' && !a.winner && guard++ < 200) stepSub(a, botsA)
+    assert(a.phase === 'retreats', 'expected to reach a retreat phase')
+    const saved = JSON.stringify(a.serialize())
+    const b = SubterfugeGame.restore(europeMap, JSON.parse(saved), { rng: seededRng(5) })
+    a.rng = seededRng(5)
+    const botsB = b.powers.map(p => new SubterfugeBot(b, p))
+    for (let i = 0; i < 12; i++) { stepSub(a, botsA); stepSub(b, botsB) }
+    assert(JSON.stringify(a.serialize()) === JSON.stringify(b.serialize()), 'restored subterfuge game diverged')
+
+    // Conquest: same idea, including a finished game's winner
+    const players = ['Red', 'Blue', 'Green'].map(name => ({ name, color: '#888', isBot: true }))
+    const c = new ConquestGame(worldMap, players, { rng: seededRng(3) })
+    const botsC = players.map((_, i) => new ConquestBot(c, i))
+    for (let i = 0; i < 15 && !c.winner; i++) botsC[c.currentPlayer().id].takeTurn()
+    const d = ConquestGame.restore(worldMap, JSON.parse(JSON.stringify(c.serialize())), { rng: seededRng(8) })
+    c.rng = seededRng(8)
+    const botsD = players.map((_, i) => new ConquestBot(d, i))
+    for (let i = 0; i < 400 && !c.winner; i++) {
+        botsC[c.currentPlayer().id].takeTurn()
+        botsD[d.currentPlayer().id].takeTurn()
+    }
+    assert(JSON.stringify(c.serialize()) === JSON.stringify(d.serialize()), 'restored conquest game diverged')
+    if (c.winner) {
+        const e = ConquestGame.restore(worldMap, c.serialize())
+        assert(e.winner === e.players[c.winner.id], 'winner should be restored as a player')
+    }
+    console.log(`  subterfuge restored at ${a.turnLabel()}, conquest winner=${c.winner ? c.winner.name : 'none'}`)
 }
 
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nall smoke tests passed')

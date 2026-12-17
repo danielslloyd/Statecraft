@@ -102,7 +102,7 @@ function setupEventListeners() {
     document.getElementById('btn-resolve').addEventListener('click', resolveTurn);
     document.getElementById('btn-save-game').addEventListener('click', saveGame);
     document.getElementById('btn-load-game').addEventListener('click', loadGame);
-    document.getElementById('btn-bot-action').addEventListener('click', triggerBotDiplomacy);
+    document.getElementById('btn-bot-action').addEventListener('click', triggerBotSubterfuge);
 
     // Map selector
     document.getElementById('map-select').addEventListener('change', (e) => {
@@ -467,8 +467,8 @@ function showMessageDetails(message) {
     }
 }
 
-// Bot diplomacy
-function triggerBotDiplomacy() {
+// Bot subterfuge
+function triggerBotSubterfuge() {
     // Pick a random bot to send a message
     const nations = Object.keys(NATIONS);
     const randomNation = nations[Math.floor(Math.random() * nations.length)];

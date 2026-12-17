@@ -1,5 +1,5 @@
-// Diplomacy engine. Map-agnostic: runs on any map that passes
-// MapCore.validateMap with a diplomacy layer.
+// Subterfuge engine. Map-agnostic: runs on any map that passes
+// MapCore.validateMap with a subterfuge layer.
 //
 // Rules implemented: move/hold/support/convoy, support cutting, convoy
 // disruption, head-to-head battles, movement cycles (rotation), no
@@ -8,18 +8,18 @@
 // coasts, fleets may move between any two adjacent non-inland territories,
 // and convoy paradoxes resolve by disrupting the convoy.
 
-class DiplomacyGame {
+class SubterfugeGame {
     constructor(map, options = {}) {
         const check = MapCore.validateMap(map)
         if (!check.ok) throw new Error('invalid map: ' + check.errors.join('; '))
-        if (!map.modes.includes('diplomacy')) throw new Error('map does not support diplomacy')
+        if (!map.modes.includes('subterfuge')) throw new Error('map does not support subterfuge')
 
         this.map = map
         this.adj = MapCore.buildAdjacency(map)
-        this.powers = Object.keys(map.diplomacy.powers)
+        this.powers = Object.keys(map.subterfuge.powers)
         this.rng = options.rng || Math.random
 
-        this.year = map.diplomacy.startYear || 1901
+        this.year = map.subterfuge.startYear || 1901
         this.season = 'spring'
         this.phase = 'orders' // orders | retreats | builds | over
         this.units = []
@@ -32,15 +32,15 @@ class DiplomacyGame {
 
         let nextId = 1
         for (const power of this.powers) {
-            for (const u of map.diplomacy.startingUnits[power] || []) {
+            for (const u of map.subterfuge.startingUnits[power] || []) {
                 this.units.push({ id: 'u' + nextId++, power, type: u.type, territory: u.territory })
             }
         }
         this.nextUnitId = nextId
 
         this.scOwner = {}
-        for (const sc of map.diplomacy.supplyCenters) this.scOwner[sc] = null
-        for (const [power, homes] of Object.entries(map.diplomacy.homeCenters)) {
+        for (const sc of map.subterfuge.supplyCenters) this.scOwner[sc] = null
+        for (const [power, homes] of Object.entries(map.subterfuge.homeCenters)) {
             for (const h of homes) this.scOwner[h] = power
         }
     }
@@ -459,7 +459,7 @@ class DiplomacyGame {
             const u = this.unitAt(sc)
             if (u) this.scOwner[sc] = u.power
         }
-        const victory = this.map.diplomacy.victorySupplyCenters
+        const victory = this.map.subterfuge.victorySupplyCenters
         for (const p of this.powers) {
             if (this.supplyCount(p) >= victory) {
                 this.winner = p
@@ -483,7 +483,7 @@ class DiplomacyGame {
     }
 
     buildOptions(power) {
-        return (this.map.diplomacy.homeCenters[power] || []).filter(h =>
+        return (this.map.subterfuge.homeCenters[power] || []).filter(h =>
             this.scOwner[h] === power && !this.unitAt(h))
     }
 
@@ -540,11 +540,31 @@ class DiplomacyGame {
         this.phase = 'orders'
         this.adjustments = {}
     }
+
+    // ---- persistence ----
+
+    // Plain-JSON snapshot of everything except the map, adjacency and rng.
+    serialize() {
+        const { map, adj, rng, ...rest } = this
+        return JSON.parse(JSON.stringify(rest))
+    }
+
+    static restore(map, data, options = {}) {
+        const game = Object.create(SubterfugeGame.prototype)
+        Object.assign(game, JSON.parse(JSON.stringify(data)))
+        game.map = map
+        game.adj = MapCore.buildAdjacency(map)
+        game.rng = options.rng || Math.random
+        // retreats mutate the dislodged unit in place, so it must be the live unit
+        const byId = new Map(game.units.map(u => [u.id, u]))
+        for (const d of game.dislodged) d.unit = byId.get(d.unit.id) || d.unit
+        return game
+    }
 }
 
 // ---- bot ----
 
-class DiplomacyBot {
+class SubterfugeBot {
     constructor(game, power) {
         this.game = game
         this.power = power
@@ -660,5 +680,5 @@ class DiplomacyBot {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { DiplomacyGame, DiplomacyBot }
+    module.exports = { SubterfugeGame, SubterfugeBot }
 }

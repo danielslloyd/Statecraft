@@ -3,49 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Statecraft — Diplomacy &amp; Risk</title>
+    <title>Statecraft — Subterfuge &amp; Conquest</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
     <div id="screen-menu">
         <h1 class="title">Statecraft</h1>
-        <p class="subtitle">Diplomacy &amp; Risk on arbitrary polygon maps</p>
+        <p class="subtitle">Subterfuge &amp; Conquest on arbitrary polygon maps</p>
 
         <div class="mode-cards">
             <section class="mode-card">
-                <h2>Diplomacy</h2>
+                <h2>Subterfuge</h2>
                 <p>Seven great powers, simultaneous orders, supports and convoys.
                    First to a majority of supply centers wins.</p>
+                <div id="subterfuge-resume" class="resume-box hidden">
+                    <div class="resume-label">Saved game</div>
+                    <div class="resume-summary"></div>
+                    <div class="resume-when"></div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary resume-go">Resume</button>
+                        <button class="btn btn-small resume-discard">Discard</button>
+                    </div>
+                </div>
                 <label>Map
-                    <select id="dip-map"></select>
+                    <select id="sub-map"></select>
                 </label>
                 <label>Play as
-                    <select id="dip-power"></select>
+                    <select id="sub-power"></select>
                 </label>
-                <button id="start-diplomacy" class="btn btn-primary">Start Diplomacy</button>
+                <button id="start-subterfuge" class="btn">New Subterfuge game</button>
             </section>
 
             <section class="mode-card">
-                <h2>Risk</h2>
+                <h2>Conquest</h2>
                 <p>Deal the territories, reinforce, roll dice, conquer continents.
                    Last player standing wins.</p>
+                <div id="conquest-resume" class="resume-box hidden">
+                    <div class="resume-label">Saved game</div>
+                    <div class="resume-summary"></div>
+                    <div class="resume-when"></div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary resume-go">Resume</button>
+                        <button class="btn btn-small resume-discard">Discard</button>
+                    </div>
+                </div>
                 <label>Map
-                    <select id="risk-map"></select>
+                    <select id="conquest-map"></select>
                 </label>
                 <label>Players
-                    <select id="risk-players">
+                    <select id="conquest-players">
                         <option>2</option><option>3</option><option selected>4</option>
                         <option>5</option><option>6</option>
                     </select>
                 </label>
                 <label>Human players (hotseat)
-                    <select id="risk-humans">
+                    <select id="conquest-humans">
                         <option>0</option><option selected>1</option><option>2</option>
                         <option>3</option><option>4</option><option>5</option><option>6</option>
                     </select>
                 </label>
-                <button id="start-risk" class="btn btn-primary">Start Risk</button>
+                <button id="start-conquest" class="btn">New Conquest game</button>
             </section>
         </div>
         <p class="menu-footnote">Custom maps: see <code>MAP_REQUIREMENTS.md</code> — any polygon map
@@ -54,11 +72,14 @@
 
     <div id="screen-game" class="hidden">
         <header id="game-header">
-            <button id="btn-menu" class="btn">&larr; Menu</button>
+            <button id="btn-menu" class="btn" title="Your game is saved automatically; resume it from the menu">Save &amp; exit</button>
             <div id="game-title"></div>
             <div id="turn-info"></div>
+            <label class="graph-toggle hidden" id="figures-toggle">
+                <input type="checkbox" id="toggle-figures"> Troop icons
+            </label>
             <label class="graph-toggle">
-                <input type="checkbox" id="toggle-graph"> Show connection graph
+                <input type="checkbox" id="toggle-graph"> Connection graph
             </label>
         </header>
         <div id="game-layout">
@@ -78,10 +99,10 @@
     <script src="maps/classic-world.js"></script>
     <script src="js/mapcore.js"></script>
     <script src="js/board.js"></script>
-    <script src="js/diplomacy.js"></script>
-    <script src="js/risk.js"></script>
-    <script src="js/dip-ui.js"></script>
-    <script src="js/risk-ui.js"></script>
+    <script src="js/subterfuge.js"></script>
+    <script src="js/conquest.js"></script>
+    <script src="js/subterfuge-ui.js"></script>
+    <script src="js/conquest-ui.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

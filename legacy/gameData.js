@@ -1,4 +1,4 @@
-// Game Data for Diplomacy
+// Game Data for Subterfuge
 
 const NATIONS = {
     AUSTRIA: {

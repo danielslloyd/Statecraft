@@ -1,5 +1,5 @@
 /**
- * Diplomacy SMS Game Server
+ * Subterfuge SMS Game Server
  *
  * This server handles SMS-based gameplay using Twilio.
  * Players can join games, submit orders via SMS, and receive board updates.
@@ -114,7 +114,7 @@ function addPlayerToGame(phoneNumber, gameId, nation) {
  * Send confirmation request to player
  */
 async function sendConfirmationRequest(phoneNumber, gameId, nation) {
-    const message = `Welcome to Diplomacy SMS!\n\nYou are assigned to play as ${nation} in game ${gameId}.\n\nReply Y to confirm you're ready to play.`;
+    const message = `Welcome to Subterfuge SMS!\n\nYou are assigned to play as ${nation} in game ${gameId}.\n\nReply Y to confirm you're ready to play.`;
     await sendSMS(phoneNumber, message);
 }
 
@@ -232,7 +232,7 @@ async function handleIncomingSMS(from, body) {
 
     // Handle HELP command
     if (message.toUpperCase() === 'HELP' || message.toUpperCase() === 'H') {
-        const helpMessage = `Diplomacy SMS Commands:\n\nORDERS:\n- Move: PAR-BUR\n- Hold: MUN H\n- Support: BUR S PAR-PIC\n- Convoy: NTH C YOR-NWY\n\nCOMMANDS:\n- CONFIRM: Submit orders\n- STATUS: Game status\n- HELP: This message`;
+        const helpMessage = `Subterfuge SMS Commands:\n\nORDERS:\n- Move: PAR-BUR\n- Hold: MUN H\n- Support: BUR S PAR-PIC\n- Convoy: NTH C YOR-NWY\n\nCOMMANDS:\n- CONFIRM: Submit orders\n- STATUS: Game status\n- HELP: This message`;
         await sendSMS(from, helpMessage);
         return { success: true, message: 'Help sent' };
     }
@@ -492,7 +492,7 @@ app.get('/health', (req, res) => {
  * Start server
  */
 app.listen(port, () => {
-    console.log(`Diplomacy SMS Server running on port ${port}`);
+    console.log(`Subterfuge SMS Server running on port ${port}`);
     console.log(`Twilio webhook URL: http://YOUR_DOMAIN/sms/incoming`);
     console.log('\nAPI Endpoints:');
     console.log('  POST /api/game/create - Create new game');

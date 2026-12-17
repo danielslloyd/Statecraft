@@ -1,6 +1,6 @@
-# Statecraft - Web-Based Diplomacy Game
+# Statecraft - Web-Based Subterfuge Game
 
-A multiplayer web version of the classic Diplomacy board game with intelligent bot players. Players access the game via unique URLs and can message each other in real-time.
+A multiplayer web version of the classic Subterfuge board game with intelligent bot players. Players access the game via unique URLs and can message each other in real-time.
 
 ## Features
 
@@ -501,6 +501,6 @@ For questions or issues:
 
 ---
 
-**Have fun playing Diplomacy!** 🎮
+**Have fun playing Subterfuge!** 🎮
 
-Remember: In Diplomacy, there are no permanent friends, only permanent interests. 😉
+Remember: In Subterfuge, there are no permanent friends, only permanent interests. 😉

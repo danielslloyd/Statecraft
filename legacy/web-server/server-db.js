@@ -1,5 +1,5 @@
 /**
- * Diplomacy Web Multiplayer Server with Database Persistence
+ * Subterfuge Web Multiplayer Server with Database Persistence
  *
  * Features:
  * - PostgreSQL database for persistence
@@ -483,7 +483,7 @@ app.get('/health', async (req, res) => {
 
 // Start server
 app.listen(port, () => {
-    console.log(`Diplomacy Web Server running on port ${port}`);
+    console.log(`Subterfuge Web Server running on port ${port}`);
     console.log(`\nCreate a game: http://localhost:${port}/`);
     console.log(`Health check: http://localhost:${port}/health`);
 
