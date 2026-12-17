@@ -82,9 +82,16 @@ body {
 #turn-info { color: #9aa5c4; font-size: 14px; flex: 1; }
 .graph-toggle { font-size: 13px; color: #9aa5c4; cursor: pointer; user-select: none; }
 
+#screen-game {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
 #game-layout {
     display: flex;
-    height: calc(100vh - 53px);
+    flex: 1;
+    min-height: 0;
 }
 #board-wrap {
     flex: 1;
@@ -167,9 +174,19 @@ body {
 .territory-dim { opacity: 0.35; }
 
 .route-line {
-    fill: none; stroke: #7fa8c9; stroke-width: 1.6;
-    stroke-dasharray: 5 5; opacity: 0.55; pointer-events: none;
+    fill: none; stroke: #d8e6f2; stroke-width: 2;
+    stroke-dasharray: 6 5; opacity: 0.8; pointer-events: none;
 }
+.region-outline {
+    fill: none; stroke-width: 5; stroke-linecap: round; opacity: 0.95; pointer-events: none;
+}
+.board-legend {
+    position: absolute; left: 16px; bottom: 16px;
+    background: rgba(22, 33, 62, 0.88); border: 1px solid #0f3460; border-radius: 6px;
+    padding: 6px 10px; font-size: 12px; color: #c6cde0; pointer-events: none;
+}
+.legend-row { display: flex; align-items: center; gap: 6px; line-height: 1.6; }
+.legend-row .region-outline { stroke-width: 4; }
 
 .territory-label {
     font-size: 11px; text-anchor: middle; fill: #2a2a3a;
@@ -177,15 +194,15 @@ body {
 }
 .territory-label-sea { fill: #a8c4dc; font-style: italic; }
 
-.graph-edge { stroke: #ffd166; stroke-width: 1.4; opacity: 0.8; pointer-events: none; }
+.graph-edge { fill: none; stroke: #ffd166; stroke-width: 1.4; opacity: 0.8; pointer-events: none; }
 .graph-node { fill: #ffd166; stroke: #10101e; stroke-width: 1.5; pointer-events: none; }
 .graph-node-sea { fill: #6bd5ff; }
 
-.hl { fill: none; stroke-width: 3.5; pointer-events: none; }
-.hl-select { stroke: #ffffff; stroke-dasharray: 7 4; }
-.hl-target { stroke: #ffd166; }
-.hl-option { stroke: #6bd5ff; stroke-dasharray: 4 4; }
-.hl-danger { stroke: #e94560; }
+.hl { fill: none; stroke-width: 3.5; pointer-events: none; stroke-linejoin: round; }
+.hl-select { stroke: #ffffff; stroke-width: 4.5; fill: rgba(255, 255, 255, 0.22); }
+.hl-target { stroke: #ffffff; stroke-width: 4.5; stroke-dasharray: 9 5; fill: rgba(255, 255, 255, 0.22); }
+.hl-option { stroke: #ffffff; stroke-width: 2.5; stroke-dasharray: 3 4; }
+.hl-danger { stroke: #ff3355; stroke-width: 3; fill: rgba(233, 69, 96, 0.25); }
 
 .sc-star { stroke: #10101e; stroke-width: 0.8; pointer-events: none; }
 
@@ -213,8 +230,26 @@ body {
     #game-layout { flex-direction: column; }
     #side-panel { width: 100%; height: 45vh; border-left: none; border-top: 1px solid #0f3460; }
     #board-wrap { height: 55vh; }
+    #screen-game { height: auto; overflow: visible; }
 }
 
 /* troop icons (Conquest) */
 .figure > * { stroke: #10101e; stroke-width: 1; stroke-linejoin: round; pointer-events: none; }
 .figure-more { fill: #10101e; font-size: 12px; font-weight: 700; pointer-events: none; }
+
+/* attack / move panel (Conquest) */
+.matchup { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.matchup .side { flex: 1; display: flex; flex-direction: column; background: #1a1a2e;
+    border: 1px solid #0f3460; border-radius: 6px; padding: 6px 8px; }
+.matchup .side b { font-size: 18px; }
+.matchup .vs, .dice-row .vs { color: #9aa5c4; }
+.battle { margin: 6px 0; }
+.dice-row { display: flex; align-items: center; gap: 4px; }
+.die { width: 24px; height: 24px; border-radius: 5px; display: inline-flex; align-items: center;
+    justify-content: center; font-weight: 700; font-size: 13px; }
+.die-atk { background: #e94560; color: #fff; }
+.die-def { background: #e8e8e8; color: #1a1a2e; }
+.count-picker { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12px; color: #9aa5c4; }
+.count-picker input { flex: 1; accent-color: #e94560; }
+.continent-chip { background: transparent; border: 3px solid; }
+.continent-owner { font-size: 12px; margin-right: 6px; }

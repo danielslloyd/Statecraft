@@ -14,6 +14,7 @@ class Board {
         this.graphVisible = false
 
         container.innerHTML = ''
+        container.style.position = 'relative'
         this.svg = el('svg', {
             viewBox: `0 0 ${map.width} ${map.height}`,
             class: 'board-svg',
@@ -29,17 +30,63 @@ class Board {
         // The graph overlay sits under orders, labels and pieces so unit
         // counts stay readable when it is on.
         this.layers = {}
-        for (const name of ['base', 'routes', 'highlight', 'graph', 'markers', 'arrows', 'labels', 'figures', 'pieces']) {
+        for (const name of ['base', 'regions', 'routes', 'highlight', 'graph', 'markers', 'arrows', 'labels', 'figures', 'pieces']) {
             this.layers[name] = el('g', { class: `layer-${name}` })
             this.svg.appendChild(this.layers[name])
         }
 
         this.polys = {}
+        this.wraps = new Set((map.wrapEdges || []).map(e => e.slice().sort().join('|')))
         this._buildBase()
+        this._buildRegions(options.regions || [])
         this._buildRoutes()
         this._buildLabels()
         this._buildGraphLayer()
         this.layers.graph.style.display = 'none'
+        if (options.legend) this._buildLegend(container, options.legend)
+    }
+
+    isWrap(a, b) { return this.wraps.has([a, b].sort().join('|')) }
+
+    // Path data for a connection a→b. Wrapped connections leave one side of
+    // the map and come back in on the other, so they're two open strokes.
+    _connectionPaths(a, b, bow) {
+        const pa = this.map.territories[a].center
+        const pb = this.map.territories[b].center
+        if (!this.isWrap(a, b)) return [curvePath(pa, pb, bow)]
+        const w = this.map.width
+        const shift = pb[0] > pa[0] ? -w : w // go the other way round
+        const ghostB = [pb[0] + shift, pb[1]]
+        const ghostA = [pa[0] - shift, pa[1]]
+        return [edgeLine(pa, ghostB, w), edgeLine(pb, ghostA, w)]
+    }
+
+    // Outline each region (e.g. a continent) along the boundary segments that
+    // don't border another territory of the same region.
+    _buildRegions(regions) {
+        for (const region of regions) {
+            const members = region.territories.filter(t => this.map.territories[t])
+            const polys = members.map(t => this.map.territories[t].polygon)
+            let d = ''
+            polys.forEach((poly, i) => {
+                for (let k = 0; k < poly.length; k++) {
+                    const p = poly[k], q = poly[(k + 1) % poly.length]
+                    const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+                    const inner = polys.some((other, j) => j !== i && nearPolygonEdge(mid, other, 1))
+                    if (!inner) d += `M ${p[0]} ${p[1]} L ${q[0]} ${q[1]} `
+                }
+            })
+            this.layers.regions.appendChild(el('path', { d, class: 'region-outline', stroke: region.color }))
+        }
+    }
+
+    _buildLegend(container, items) {
+        const box = document.createElement('div')
+        box.className = 'board-legend'
+        box.innerHTML = items.map(it => `<div class="legend-row">
+            <svg width="28" height="10"><line x1="2" y1="5" x2="26" y2="5" class="${it.lineClass}"
+                ${it.color ? `stroke="${it.color}"` : ''}/></svg>${it.label}</div>`).join('')
+        container.appendChild(box)
     }
 
     terrainFill(tid) {
@@ -80,8 +127,9 @@ class Board {
             const ta = this.map.territories[a]
             const tb = this.map.territories[b]
             if (MapCore.polygonsTouch(ta.polygon, tb.polygon)) continue
-            const d = curvePath(ta.center, tb.center, 0.18)
-            this.layers.routes.appendChild(el('path', { d, class: 'route-line' }))
+            for (const d of this._connectionPaths(a, b, 0.18)) {
+                this.layers.routes.appendChild(el('path', { d, class: 'route-line' }))
+            }
         }
     }
 
@@ -99,9 +147,9 @@ class Board {
 
     _buildGraphLayer() {
         for (const [a, b] of this.map.edges) {
-            const [x1, y1] = this.map.territories[a].center
-            const [x2, y2] = this.map.territories[b].center
-            this.layers.graph.appendChild(el('line', { x1, y1, x2, y2, class: 'graph-edge' }))
+            for (const d of this._connectionPaths(a, b, 0)) {
+                this.layers.graph.appendChild(el('path', { d, class: 'graph-edge' }))
+            }
         }
         for (const tid of Object.keys(this.map.territories)) {
             const [cx, cy] = this.map.territories[tid].center
@@ -167,7 +215,9 @@ class Board {
         for (const a of scene.arrows || []) {
             const from = this.map.territories[a.from].center
             const to = this.map.territories[a.to].center
-            const d = curvePath(from, to, 0.12, 16)
+            const d = this.isWrap(a.from, a.to)
+                ? this._connectionPaths(a.from, a.to, 0)[0]
+                : curvePath(from, to, 0.12, 16)
             this.layers.arrows.appendChild(el('path', {
                 d,
                 class: `order-arrow order-${a.kind || 'move'}`,
@@ -296,6 +346,26 @@ function curvePath(a, b, bow = 0.15, trim = 0) {
         ey = b[1] - (ty / tlen) * trim
     }
     return `M ${a[0]} ${a[1]} Q ${mx} ${my} ${ex} ${ey}`
+}
+
+// Straight line from a toward b, stopping at the map's left/right edge.
+function edgeLine(a, b, width) {
+    const edgeX = b[0] < 0 ? 2 : width - 2
+    const t = (edgeX - a[0]) / (b[0] - a[0])
+    const y = a[1] + t * (b[1] - a[1])
+    return `M ${a[0]} ${a[1]} L ${edgeX} ${y}`
+}
+
+function nearPolygonEdge(p, poly, tolerance) {
+    for (let i = 0; i < poly.length; i++) {
+        const q = poly[i], r = poly[(i + 1) % poly.length]
+        const dx = r[0] - q[0], dy = r[1] - q[1]
+        const len2 = dx * dx + dy * dy
+        let t = len2 ? ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / len2 : 0
+        t = Math.max(0, Math.min(1, t))
+        if (Math.hypot(q[0] + t * dx - p[0], q[1] + t * dy - p[1]) <= tolerance) return true
+    }
+    return false
 }
 
 function starPath(cx, cy, r) {

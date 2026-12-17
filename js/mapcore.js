@@ -64,6 +64,44 @@ const MapCore = (() => {
         return a.some(p => nearEdge(p, b)) || b.some(p => nearEdge(p, a))
     }
 
+    // Length of polygon a's boundary that runs along polygon b's boundary
+    // (within `tolerance` px). Presentation and map-checking only: legality
+    // always comes from the edge list.
+    function sharedBorderLength(a, b, tolerance = 0.6) {
+        const box = poly => poly.reduce((r, [x, y]) =>
+            [Math.min(r[0], x), Math.min(r[1], y), Math.max(r[2], x), Math.max(r[3], y)],
+        [Infinity, Infinity, -Infinity, -Infinity])
+        const ba = box(a), bb = box(b)
+        if (ba[0] > bb[2] + tolerance || bb[0] > ba[2] + tolerance ||
+            ba[1] > bb[3] + tolerance || bb[1] > ba[3] + tolerance) return 0
+        const distToSeg = (p, q, r) => {
+            const dx = r[0] - q[0], dy = r[1] - q[1]
+            const len2 = dx * dx + dy * dy
+            let t = len2 ? ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / len2 : 0
+            t = Math.max(0, Math.min(1, t))
+            return Math.hypot(q[0] + t * dx - p[0], q[1] + t * dy - p[1])
+        }
+        const nearB = p => {
+            for (let j = 0; j < b.length; j++) {
+                if (distToSeg(p, b[j], b[(j + 1) % b.length]) <= tolerance) return true
+            }
+            return false
+        }
+        let total = 0
+        for (let i = 0; i < a.length; i++) {
+            const p = a[i], q = a[(i + 1) % a.length]
+            const len = Math.hypot(q[0] - p[0], q[1] - p[1])
+            const n = Math.max(2, Math.ceil(len / 2))
+            let hits = 0
+            for (let k = 0; k < n; k++) {
+                const t = (k + 0.5) / n
+                if (nearB([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])])) hits++
+            }
+            total += (len * hits) / n
+        }
+        return total
+    }
+
     // ---- graph helpers ----
 
     function buildAdjacency(map) {
@@ -176,6 +214,11 @@ const MapCore = (() => {
             }
         }
 
+        for (const e of map.wrapEdges || []) {
+            const key = Array.isArray(e) ? e.slice().sort().join('|') : ''
+            if (!seenEdges.has(key)) err(`wrapEdges entry ${JSON.stringify(e)} is not a graph edge`)
+        }
+
         if (map.modes.includes('subterfuge')) validateSubterfugeLayer(map, err, warn)
         if (map.modes.includes('conquest')) validateConquestLayer(map, err, warn)
 
@@ -249,6 +292,7 @@ const MapCore = (() => {
         shortestPath,
         pointInPolygon,
         polygonsTouch,
+        sharedBorderLength,
         connectedComponent
     }
 })()

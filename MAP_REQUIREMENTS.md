@@ -56,6 +56,13 @@ territories: {
   visually. When they don't (sea routes, straits, tunnels), the renderer
   automatically draws a dashed route line between the two centers — budget
   for that visual noise; don't rely on it for dozens of edges.
+- **SHOULD**: polygons of territories that are *not* graph-adjacent don't
+  share a border — a shared border reads as a connection. The shipped
+  Conquest world map is held to this exactly (see the coastline solver in
+  `tools/gen-maps.js` and the "world map borders" smoke test).
+- Optional `wrapEdges: [[a, b], ...]`: edges (must also be in `edges`) drawn
+  off one side of the map and back in on the other, e.g. Alaska–Kamchatka.
+  Presentation only.
 - **SHOULD**: polygons don't overlap each other. Gaps are fine (they render
   as background "ocean"); overlaps make click hit-testing ambiguous.
 - `terrain` is required for Subterfuge maps (`sea` = fleets only,

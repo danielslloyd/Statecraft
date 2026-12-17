@@ -52,14 +52,17 @@ function voronoiCells(seeds, clip) {
             poly = clipHalfPlane(poly, mx, my, ox - sx, oy - sy)
             if (poly.length === 0) break
         }
-        const rounded = poly.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10])
-        // drop near-duplicate consecutive vertices introduced by rounding
-        cells[id] = rounded.filter((p, i) => {
-            const q = rounded[(i + 1) % rounded.length]
-            return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.5
-        })
+        cells[id] = dedupe(poly.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]))
     }
     return cells
+}
+
+// drop near-duplicate consecutive vertices introduced by rounding
+function dedupe(poly) {
+    return poly.filter((p, i) => {
+        const q = poly[(i + 1) % poly.length]
+        return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.5
+    })
 }
 
 function symmetrize(adj) {
@@ -239,9 +242,131 @@ const EURO_UNITS = {
 }
 
 // ---------------------------------------------------------------------------
+// Coastline solver (Conquest world). Land territories are Voronoi cells
+// clipped to a disc around their seed, so the gaps between discs read as
+// ocean. The solver nudges seeds and disc radii until the drawn borders agree
+// exactly with the graph:
+//   - every land edge: the two cells share a border of >= MIN_BORDER px
+//   - every other pair (sea routes and non-edges): the cells don't touch
+// Adjacency still comes from the edge list; this only makes the picture tell
+// the truth about it.
+// ---------------------------------------------------------------------------
+
+const MIN_BORDER = 28
+const CIRCLE_SIDES = 72
+
+// Deterministic per-territory wobble so coasts look less like circles.
+function coastNoise(id) {
+    let h = 2166136261
+    for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
+    const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h >>> 0) % 10000) / 10000 }
+    const waves = [[2, 0.05], [3, 0.06], [5, 0.035], [8, 0.02]].map(([f, amp]) => [f, amp, rnd() * Math.PI * 2])
+    return ang => 1 + waves.reduce((s, [f, amp, ph]) => s + amp * Math.sin(f * ang + ph), 0)
+}
+
+function discCell(seed, radius, others, clip, noise = () => 1) {
+    // star-shaped blob around the seed (the "island"), clipped to the box and
+    // to the Voronoi half-planes (convex clips, so Sutherland-Hodgman is exact)
+    let poly = []
+    for (let k = 0; k < CIRCLE_SIDES; k++) {
+        const ang = (2 * Math.PI * k) / CIRCLE_SIDES
+        const r = radius * noise(ang)
+        poly.push([seed[0] + Math.cos(ang) * r, seed[1] + Math.sin(ang) * r])
+    }
+    for (const [mx, my, nx, ny] of [
+        [clip[0], 0, -1, 0], [clip[2], 0, 1, 0], [0, clip[1], 0, -1], [0, clip[3], 0, 1]
+    ]) poly = clipHalfPlane(poly, mx, my, nx, ny)
+    for (const o of others) {
+        poly = clipHalfPlane(poly, (seed[0] + o[0]) / 2, (seed[1] + o[1]) / 2, o[0] - seed[0], o[1] - seed[1])
+        if (!poly.length) break
+    }
+    return poly
+}
+
+// Length of a cell's boundary lying on the bisector between seeds a and b.
+function borderLength(cell, a, b) {
+    const nx = b[0] - a[0], ny = b[1] - a[1]
+    const len = Math.hypot(nx, ny)
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2
+    const onLine = p => Math.abs(((p[0] - mx) * nx + (p[1] - my) * ny) / len) < 0.05
+    let total = 0
+    for (let i = 0; i < cell.length; i++) {
+        const p = cell[i], q = cell[(i + 1) % cell.length]
+        if (onLine(p) && onLine(q)) total += Math.hypot(q[0] - p[0], q[1] - p[1])
+    }
+    return total
+}
+
+function solveCoastlines(seeds, landEdges, clip, options = {}) {
+    const ids = Object.keys(seeds)
+    const pos = {}, home = {}, radius = {}
+    for (const id of ids) { pos[id] = seeds[id].slice(); home[id] = seeds[id].slice() }
+    const isLand = new Set(landEdges.map(([a, b]) => a < b ? `${a}|${b}` : `${b}|${a}`))
+    const landNbrs = {}
+    for (const id of ids) landNbrs[id] = []
+    for (const [a, b] of landEdges) { landNbrs[a].push(b); landNbrs[b].push(a) }
+    const dist = (a, b) => Math.hypot(pos[a][0] - pos[b][0], pos[a][1] - pos[b][1])
+    for (const id of ids) {
+        radius[id] = landNbrs[id].length
+            ? 0.62 * Math.max(...landNbrs[id].map(n => dist(id, n)))
+            : (options.islandRadius || 45)
+    }
+    const minRadius = options.minRadius || 36
+    const noise = {}
+    for (const id of ids) noise[id] = coastNoise(id)
+
+    const cellsNow = () => {
+        const cells = {}
+        for (const id of ids) {
+            cells[id] = discCell(pos[id], radius[id], ids.filter(o => o !== id).map(o => pos[o]), clip, noise[id])
+        }
+        return cells
+    }
+
+    let cells, problems
+    const maxIter = options.maxIter || 4000
+    for (let iter = 0; iter <= maxIter; iter++) {
+        cells = cellsNow()
+        problems = []
+        const move = {}, grow = {}
+        for (const id of ids) { move[id] = [0, 0]; grow[id] = 0 }
+        for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+            const a = ids[i], b = ids[j]
+            const key = a < b ? `${a}|${b}` : `${b}|${a}`
+            const border = Math.min(borderLength(cells[a], pos[a], pos[b]), borderLength(cells[b], pos[b], pos[a]))
+            const d = dist(a, b) || 1
+            const ux = (pos[b][0] - pos[a][0]) / d, uy = (pos[b][1] - pos[a][1]) / d
+            if (isLand.has(key) && border < MIN_BORDER) {
+                problems.push(`${a}–${b} should share a border (${border.toFixed(1)}px)`)
+                const step = Math.min(2, 0.01 * d)
+                move[a][0] += ux * step; move[a][1] += uy * step
+                move[b][0] -= ux * step; move[b][1] -= uy * step
+                grow[a] += 2; grow[b] += 2
+            } else if (!isLand.has(key) && border > 0.01) {
+                problems.push(`${a}–${b} should not touch (${border.toFixed(1)}px)`)
+                move[a][0] -= ux * 1.5; move[a][1] -= uy * 1.5
+                move[b][0] += ux * 1.5; move[b][1] += uy * 1.5
+                grow[a] -= 1.5; grow[b] -= 1.5
+            }
+        }
+        if (!problems.length || iter === maxIter) break
+        for (const id of ids) {
+            pos[id][0] += move[id][0] + 0.01 * (home[id][0] - pos[id][0])
+            pos[id][1] += move[id][1] + 0.01 * (home[id][1] - pos[id][1])
+            pos[id][0] = Math.min(clip[2] - 20, Math.max(clip[0] + 20, pos[id][0]))
+            pos[id][1] = Math.min(clip[3] - 20, Math.max(clip[1] + 20, pos[id][1]))
+            radius[id] = Math.max(minRadius, radius[id] + grow[id])
+        }
+    }
+    return { cells, pos, radius, problems }
+}
+
+// ---------------------------------------------------------------------------
 // Classic World (Conquest). 42 territories, 6 continents, standard adjacency.
-// All territories are land ('coast'/'sea' are Subterfuge concepts); sea routes
-// exist only as graph edges and render as dashed links.
+// All territories are land ('coast'/'sea' are Subterfuge concepts). Edges in
+// WORLD_SEA_ROUTES cross open water: the coastline solver keeps those
+// territories apart and the board draws a dashed route. Every other edge is a
+// shared land border.
 // ---------------------------------------------------------------------------
 
 const WORLD = {
@@ -314,6 +439,21 @@ const WORLD_ADJ = {
     eaus: ['newguinea', 'waus']
 }
 
+const WORLD_SEA_ROUTES = [
+    ['alaska', 'kamchatka'],
+    ['greenland', 'nwterritory'], ['greenland', 'ontario'], ['greenland', 'quebec'], ['greenland', 'iceland'],
+    ['iceland', 'gbr'], ['iceland', 'scandinavia'],
+    ['gbr', 'scandinavia'], ['gbr', 'neur'], ['gbr', 'weur'],
+    ['brazil', 'nafr'], ['weur', 'nafr'], ['seur', 'nafr'], ['seur', 'egypt'],
+    ['eafr', 'mideast'], ['eafr', 'madagascar'], ['safr', 'madagascar'],
+    ['japan', 'kamchatka'], ['japan', 'mongolia'],
+    ['siam', 'indonesia'], ['indonesia', 'newguinea'], ['indonesia', 'waus'],
+    ['newguinea', 'waus'], ['newguinea', 'eaus']
+]
+
+// Routes drawn off one map edge and back in at the other (the Pacific crossing)
+const WORLD_WRAP_EDGES = [['alaska', 'kamchatka']]
+
 const WORLD_CONTINENTS = {
     northamerica: {
         name: 'North America', bonus: 5, color: '#c8a239',
@@ -384,12 +524,22 @@ function buildEuropeMap() {
 function buildWorldMap() {
     const seeds = {}
     for (const id of Object.keys(WORLD)) seeds[id] = [WORLD[id][0], WORLD[id][1]]
-    const cells = voronoiCells(seeds, [20, 20, 1180, 780])
+    const edges = symmetrize(WORLD_ADJ)
+    const seaKeys = new Set(WORLD_SEA_ROUTES.map(e => e.slice().sort().join('|')))
+    for (const key of seaKeys) {
+        if (!edges.some(e => e.join('|') === key)) throw new Error(`sea route ${key} is not a graph edge`)
+    }
+    const landEdges = edges.filter(e => !seaKeys.has(e.join('|')))
+    const solved = solveCoastlines(seeds, landEdges, [20, 20, 1180, 780])
+    if (solved.problems.length) {
+        throw new Error('coastline solver could not match the graph:\n  ' + solved.problems.join('\n  '))
+    }
 
     const territories = {}
     for (const id of Object.keys(WORLD)) {
-        const [x, y, name] = WORLD[id]
-        territories[id] = { name, terrain: 'land', center: [x, y], polygon: cells[id] }
+        const name = WORLD[id][2]
+        const round = p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]
+        territories[id] = { name, terrain: 'land', center: round(solved.pos[id]), polygon: dedupe(solved.cells[id].map(round)) }
     }
 
     return {
@@ -399,7 +549,8 @@ function buildWorldMap() {
         width: 1200,
         height: 800,
         territories,
-        edges: symmetrize(WORLD_ADJ),
+        edges,
+        wrapEdges: WORLD_WRAP_EDGES,
         conquest: { continents: WORLD_CONTINENTS }
     }
 }

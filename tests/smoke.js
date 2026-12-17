@@ -233,6 +233,29 @@ console.log('== conquest bot game ==')
     assert(g.winner || g.round > 3, 'conquest game should progress')
 }
 
+// ---- polygons agree with the graph (conquest world map) ----
+
+console.log('== world map borders ==')
+{
+    const MapCore = require('../js/mapcore.js')
+    const ids = Object.keys(worldMap.territories)
+    const edgeKeys = new Set(worldMap.edges.map(e => e.slice().sort().join('|')))
+    let borders = 0, routes = 0
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+        const a = worldMap.territories[ids[i]].polygon, b = worldMap.territories[ids[j]].polygon
+        const shared = Math.min(MapCore.sharedBorderLength(a, b), MapCore.sharedBorderLength(b, a))
+        const key = [ids[i], ids[j]].sort().join('|')
+        if (edgeKeys.has(key)) {
+            assert(shared >= 20 || shared < 0.5, `${key}: ambiguous ${shared.toFixed(1)}px border`)
+            if (shared >= 20) borders++
+            else routes++
+        } else {
+            assert(shared < 0.5, `${key} share a ${shared.toFixed(1)}px border but are not connected`)
+        }
+    }
+    console.log(`  ${borders} land borders, ${routes} sea routes, no false borders`)
+}
+
 // ---- save / restore ----
 
 console.log('== persistence ==')
