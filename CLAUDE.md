@@ -29,7 +29,7 @@ Two ironclad design rules:
 |------|------|
 | `js/mapcore.js` | `MapCore.validateMap` (enforces MAP_REQUIREMENTS.md), adjacency building, BFS, point-in-polygon |
 | `js/board.js` | `Board`: SVG renderer. Static layers (polygons, dashed route lines, labels, graph overlay) built once; dynamic scene (`fills/highlights/markers/units/badges/arrows`) re-rendered declaratively via `board.render(scene)` |
-| `js/subterfuge.js` | `SubterfugeGame` (state machine: orders → retreats → builds), iterative adjudicator, `SubterfugeBot` |
+| `js/subterfuge.js` | `SubterfugeGame` (state machine: orders → retreats → builds → over; solo win, year-limit or declared draw), iterative adjudicator, `SubterfugeBot` (scored greedy orders + supports + convoys, tuned via `BOT_TUNING`; bot memory lives in `game.botState` so saves restore it) |
 | `js/conquest.js` | `ConquestGame` (reinforce → attack → fortify), dice, cards, continents, `ConquestBot` |
 | `js/subterfuge-ui.js`, `js/conquest-ui.js` | Mode controllers: click state machines + side-panel rendering |
 | `js/main.js` | Menu, screen switching, `app` shell object passed to mode UIs, localStorage autosave/resume (one slot per mode) and display prefs |
@@ -65,7 +65,9 @@ Then open `index.html` (hard refresh) and check the browser console — maps
 are re-validated at startup and failures are logged there.
 
 There is no test framework; `tests/smoke.js` is plain Node with a local
-`assert`. Extend it when you touch adjudication or engine rules — the
+`assert`. The Subterfuge bot test asserts that bot games reach a solo win; if you
+retune `BOT_TUNING`, check win rates over many seeds, not just the test's six.
+Extend it when you touch adjudication or engine rules — the
 existing style is: set up a `SubterfugeGame` with a seeded RNG, issue orders,
 resolve, assert territories.
 

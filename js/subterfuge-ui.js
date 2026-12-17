@@ -2,11 +2,12 @@
 // spectate) against SubterfugeBots, renders the board scene and side panel.
 
 class SubterfugeUI {
-    // opts: { humanPower } for a new game, or { saved: { game, human } } to resume
+    // opts: { humanPower, yearLimit } for a new game, or { saved: { game, human } } to resume
     constructor(app, map, opts) {
         this.app = app
         const humanPower = opts.saved ? opts.saved.human : opts.humanPower
-        this.game = opts.saved ? SubterfugeGame.restore(map, opts.saved.game) : new SubterfugeGame(map)
+        this.game = opts.saved ? SubterfugeGame.restore(map, opts.saved.game)
+            : new SubterfugeGame(map, { yearLimit: opts.yearLimit })
         this.human = humanPower // power key or null for spectate
         this.bots = this.game.powers
             .filter(p => p !== humanPower)
@@ -28,7 +29,8 @@ class SubterfugeUI {
     snapshot() { return { game: this.game.serialize(), human: this.human } }
     summary() {
         const who = this.human ? `as ${this.powerName(this.human)}` : 'spectating'
-        return `${this.game.map.name} · ${this.game.turnLabel()} · ${who}`
+        const limit = this.game.lastYear ? ` · ends ${this.game.lastYear}` : ''
+        return `${this.game.map.name} · ${this.game.turnLabel()} · ${who}${limit}`
     }
     isOver() { return !!this.game.winner || this.game.phase === 'over' }
 
@@ -202,6 +204,13 @@ class SubterfugeUI {
         this.renderAll()
     }
 
+    endInDraw() {
+        if (!confirm('End this game as a draw between every power that still holds a supply center?')) return
+        this.sel = null
+        this.game.declareDraw()
+        this.renderAll()
+    }
+
     spectateStep() {
         const g = this.game
         if (g.phase === 'orders') {
@@ -223,13 +232,16 @@ class SubterfugeUI {
         this.renderStatus()
         this.renderControls()
         this.app.renderLog(this.flatLog())
-        this.app.setTurnInfo(`${this.game.turnLabel()} — ${this.phaseLabel()}`)
+        const g = this.game
+        const limit = g.lastYear && g.phase !== 'over' ? ` (game ends after ${g.lastYear})` : ''
+        this.app.setTurnInfo(`${g.turnLabel()} — ${this.phaseLabel()}${limit}`)
         this.app.autosave()
     }
 
     phaseLabel() {
         const g = this.game
         if (g.winner) return `${this.powerName(g.winner)} wins!`
+        if (g.draw) return 'Draw'
         return { orders: 'Orders', retreats: 'Retreats', builds: 'Builds & Disbands', over: 'Game over' }[g.phase]
     }
 
@@ -321,10 +333,20 @@ class SubterfugeUI {
             el.innerHTML = `<div class="controls-title">${this.powerName(g.winner)} wins in ${g.year}!</div>`
             return
         }
+        if (g.draw) {
+            const names = g.draw.map(p => `${this.powerName(p)} (${g.supplyCount(p)})`).join(', ')
+            el.innerHTML = `<div class="controls-title">Draw in ${g.year}</div>
+                <div class="controls-hint">Shared by ${names}.</div>`
+            return
+        }
         if (!this.human) {
             el.innerHTML = `<div class="controls-title">Spectating</div>
-                <div class="btn-row"><button class="btn btn-primary" id="sub-next">Next Turn</button></div>`
+                <div class="btn-row">
+                    <button class="btn btn-primary" id="sub-next">Next Turn</button>
+                    <button class="btn" id="sub-draw">End in a draw</button>
+                </div>`
             el.querySelector('#sub-next').onclick = () => this.spectateStep()
+            el.querySelector('#sub-draw').onclick = () => this.endInDraw()
             return
         }
         if (g.phase === 'orders') this.renderOrderControls(el)
@@ -364,7 +386,10 @@ class SubterfugeUI {
                 ${o ? `<span class="order-x" data-clear="${u.id}">×</span>` : ''}</div>`
         }
         html += `</div>
-            <div class="btn-row"><button class="btn btn-primary" id="sub-submit">Submit Orders</button></div>`
+            <div class="btn-row">
+                <button class="btn btn-primary" id="sub-submit">Submit Orders</button>
+                <button class="btn" id="sub-draw">End in a draw</button>
+            </div>`
         el.innerHTML = html
 
         el.querySelectorAll('[data-act]').forEach(b => {
@@ -377,6 +402,7 @@ class SubterfugeUI {
             b.onclick = () => { delete g.orders[b.dataset.clear]; this.renderAll() }
         })
         el.querySelector('#sub-submit').onclick = () => this.submitOrders()
+        el.querySelector('#sub-draw').onclick = () => this.endInDraw()
     }
 
     orderText(u, o) {
