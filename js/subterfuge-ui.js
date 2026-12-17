@@ -1,14 +1,16 @@
-// Diplomacy mode UI. Drives a DiplomacyGame with one human power (or full
-// spectate) against DiplomacyBots, renders the board scene and side panel.
+// Subterfuge mode UI. Drives a SubterfugeGame with one human power (or full
+// spectate) against SubterfugeBots, renders the board scene and side panel.
 
-class DiplomacyUI {
-    constructor(app, map, humanPower) {
+class SubterfugeUI {
+    // opts: { humanPower } for a new game, or { saved: { game, human } } to resume
+    constructor(app, map, opts) {
         this.app = app
-        this.game = new DiplomacyGame(map)
+        const humanPower = opts.saved ? opts.saved.human : opts.humanPower
+        this.game = opts.saved ? SubterfugeGame.restore(map, opts.saved.game) : new SubterfugeGame(map)
         this.human = humanPower // power key or null for spectate
         this.bots = this.game.powers
             .filter(p => p !== humanPower)
-            .map(p => new DiplomacyBot(this.game, p))
+            .map(p => new SubterfugeBot(this.game, p))
 
         this.board = new Board(app.boardEl, map)
         this.board.onTerritoryClick(tid => this.onClick(tid))
@@ -17,12 +19,21 @@ class DiplomacyUI {
         this.pendingDisbands = new Set()
         this.buildSite = null
 
-        app.setTitle(`Diplomacy — ${map.name}`)
+        app.setTitle(`Subterfuge — ${map.name}`)
+        this.board.setGraphVisible(app.prefs.graph)
         this.renderAll()
     }
 
-    powerColor(p) { return this.game.map.diplomacy.powers[p].color }
-    powerName(p) { return this.game.map.diplomacy.powers[p].name }
+    // what main.js persists; restored via { saved }
+    snapshot() { return { game: this.game.serialize(), human: this.human } }
+    summary() {
+        const who = this.human ? `as ${this.powerName(this.human)}` : 'spectating'
+        return `${this.game.map.name} · ${this.game.turnLabel()} · ${who}`
+    }
+    isOver() { return !!this.game.winner || this.game.phase === 'over' }
+
+    powerColor(p) { return this.game.map.subterfuge.powers[p].color }
+    powerName(p) { return this.game.map.subterfuge.powers[p].name }
 
     // ---- interaction ----
 
@@ -213,6 +224,7 @@ class DiplomacyUI {
         this.renderControls()
         this.app.renderLog(this.flatLog())
         this.app.setTurnInfo(`${this.game.turnLabel()} — ${this.phaseLabel()}`)
+        this.app.autosave()
     }
 
     phaseLabel() {
@@ -311,8 +323,8 @@ class DiplomacyUI {
         }
         if (!this.human) {
             el.innerHTML = `<div class="controls-title">Spectating</div>
-                <div class="btn-row"><button class="btn btn-primary" id="dip-next">Next Turn</button></div>`
-            el.querySelector('#dip-next').onclick = () => this.spectateStep()
+                <div class="btn-row"><button class="btn btn-primary" id="sub-next">Next Turn</button></div>`
+            el.querySelector('#sub-next').onclick = () => this.spectateStep()
             return
         }
         if (g.phase === 'orders') this.renderOrderControls(el)
@@ -352,7 +364,7 @@ class DiplomacyUI {
                 ${o ? `<span class="order-x" data-clear="${u.id}">×</span>` : ''}</div>`
         }
         html += `</div>
-            <div class="btn-row"><button class="btn btn-primary" id="dip-submit">Submit Orders</button></div>`
+            <div class="btn-row"><button class="btn btn-primary" id="sub-submit">Submit Orders</button></div>`
         el.innerHTML = html
 
         el.querySelectorAll('[data-act]').forEach(b => {
@@ -364,7 +376,7 @@ class DiplomacyUI {
         el.querySelectorAll('[data-clear]').forEach(b => {
             b.onclick = () => { delete g.orders[b.dataset.clear]; this.renderAll() }
         })
-        el.querySelector('#dip-submit').onclick = () => this.submitOrders()
+        el.querySelector('#sub-submit').onclick = () => this.submitOrders()
     }
 
     orderText(u, o) {
@@ -388,8 +400,8 @@ class DiplomacyUI {
         el.innerHTML = `<div class="controls-title">Retreat required</div>
             <div class="controls-hint">Your unit in ${this.game.map.territories[d.unit.territory].name} was dislodged.
             ${d.options.length ? 'Click a highlighted territory to retreat, or disband.' : 'No retreat available — it must disband.'}</div>
-            <div class="btn-row"><button class="btn" id="dip-disband">Disband</button></div>`
-        el.querySelector('#dip-disband').onclick = () => this.disbandRetreat()
+            <div class="btn-row"><button class="btn" id="sub-disband">Disband</button></div>`
+        el.querySelector('#sub-disband').onclick = () => this.disbandRetreat()
     }
 
     renderBuildControls(el) {
@@ -409,13 +421,13 @@ class DiplomacyUI {
             html += `<div class="controls-hint">You must disband ${-a.delta} unit(s) — ${this.pendingDisbands.size} chosen.
                 Click your units to mark them.</div>`
         }
-        html += `<div class="btn-row"><button class="btn btn-primary" id="dip-adjust">Confirm</button></div>`
+        html += `<div class="btn-row"><button class="btn btn-primary" id="sub-adjust">Confirm</button></div>`
         el.innerHTML = html
         const army = el.querySelector('#build-army')
         if (army) army.onclick = () => this.chooseBuildType('army')
         const fleet = el.querySelector('#build-fleet')
         if (fleet) fleet.onclick = () => this.chooseBuildType('fleet')
-        el.querySelector('#dip-adjust').onclick = () => this.confirmAdjustments()
+        el.querySelector('#sub-adjust').onclick = () => this.confirmAdjustments()
     }
 }
 

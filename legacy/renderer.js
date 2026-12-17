@@ -1,4 +1,4 @@
-// Renderer for Diplomacy Game
+// Renderer for Subterfuge Game
 
 class Renderer {
     constructor(canvas) {

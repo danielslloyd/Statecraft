@@ -116,7 +116,7 @@ Defines visual rendering properties.
 - **backgroundImage** (string, optional): URL to SVG background image
 - **overlays** (array, optional): Additional SVG elements to render
 
-## Example: Classic Diplomacy Map
+## Example: Classic Subterfuge Map
 
 See `gameData.js` for the default implementation, which includes:
 - 56 provinces (34 land, 2 inland seas, 19 sea regions)
@@ -199,4 +199,4 @@ Potential additions to map format:
 
 ## Version History
 
-- **1.0**: Initial format specification with classic Diplomacy support
+- **1.0**: Initial format specification with classic Subterfuge support

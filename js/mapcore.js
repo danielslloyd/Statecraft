@@ -176,24 +176,24 @@ const MapCore = (() => {
             }
         }
 
-        if (map.modes.includes('diplomacy')) validateDiplomacyLayer(map, err, warn)
-        if (map.modes.includes('risk')) validateRiskLayer(map, err, warn)
+        if (map.modes.includes('subterfuge')) validateSubterfugeLayer(map, err, warn)
+        if (map.modes.includes('conquest')) validateConquestLayer(map, err, warn)
 
         return { ok: errors.length === 0, errors, warnings }
     }
 
-    function validateDiplomacyLayer(map, err, warn) {
-        const d = map.diplomacy
-        if (!d) return err("mode 'diplomacy' declared but no diplomacy layer")
+    function validateSubterfugeLayer(map, err, warn) {
+        const d = map.subterfuge
+        if (!d) return err("mode 'subterfuge' declared but no subterfuge layer")
         const ids = Object.keys(map.territories)
 
         for (const id of ids) {
             const terrain = map.territories[id].terrain
             if (!['land', 'coast', 'sea'].includes(terrain)) {
-                err(`territory '${id}' needs terrain land|coast|sea for diplomacy`)
+                err(`territory '${id}' needs terrain land|coast|sea for subterfuge`)
             }
         }
-        if (!d.powers || Object.keys(d.powers).length < 2) err('diplomacy needs >= 2 powers')
+        if (!d.powers || Object.keys(d.powers).length < 2) err('subterfuge needs >= 2 powers')
         const scSet = new Set(d.supplyCenters || [])
         for (const sc of scSet) {
             if (!(sc in map.territories)) err(`supply center '${sc}' is not a territory`)
@@ -220,9 +220,9 @@ const MapCore = (() => {
         }
     }
 
-    function validateRiskLayer(map, err, warn) {
-        const r = map.risk
-        if (!r) return err("mode 'risk' declared but no risk layer")
+    function validateConquestLayer(map, err, warn) {
+        const r = map.conquest
+        if (!r) return err("mode 'conquest' declared but no conquest layer")
         const assigned = new Map()
         for (const cid of Object.keys(r.continents || {})) {
             const c = r.continents[cid]
@@ -239,7 +239,7 @@ const MapCore = (() => {
             if (!assigned.has(id)) err(`territory '${id}' belongs to no continent`)
         }
         if (Object.keys(map.territories).filter(id => map.territories[id].terrain !== 'sea').length < 12) {
-            warn('fewer than 12 conquerable territories; risk games will be very short')
+            warn('fewer than 12 conquerable territories; conquest games will be very short')
         }
     }
 

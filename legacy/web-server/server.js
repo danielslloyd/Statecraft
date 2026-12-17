@@ -1,5 +1,5 @@
 /**
- * Diplomacy Web Multiplayer Server
+ * Subterfuge Web Multiplayer Server
  *
  * Players access the game via unique URLs: /game/{gameHash}?p={playerHash}
  * Features:
@@ -417,7 +417,7 @@ app.get('/health', (req, res) => {
 
 // Start server
 app.listen(port, () => {
-    console.log(`Diplomacy Web Server running on port ${port}`);
+    console.log(`Subterfuge Web Server running on port ${port}`);
     console.log(`\nCreate a game: http://localhost:${port}/`);
     console.log(`Health check: http://localhost:${port}/health`);
 });

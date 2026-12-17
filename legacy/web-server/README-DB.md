@@ -11,7 +11,7 @@
 - Bot state persistence (trust values, personalities)
 
 ### ✅ Support & Convoy Orders
-- Full Diplomacy rules implementation
+- Full Subterfuge rules implementation
 - Interactive UI for all order types:
   - **Move**: Click unit → click destination
   - **Hold**: Click unit
@@ -544,4 +544,4 @@ Bot players not submitting orders
 
 **Have fun conquering Europe! 🏰**
 
-Remember: In Diplomacy, diplomacy is optional. 😉
+Remember: In Subterfuge, subterfuge is optional. 😉

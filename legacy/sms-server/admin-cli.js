@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Admin CLI Tool for Diplomacy SMS Server
+ * Admin CLI Tool for Subterfuge SMS Server
  *
  * Provides easy commands to manage games without using curl
  */
@@ -271,7 +271,7 @@ async function quickSetup() {
 
 async function mainMenu() {
     console.log('\n' + '='.repeat(60));
-    console.log('  DIPLOMACY SMS GAME - ADMIN CLI');
+    console.log('  SUBTERFUGE SMS GAME - ADMIN CLI');
     console.log('='.repeat(60));
     console.log('\n1. Create new game');
     console.log('2. Add players to game');

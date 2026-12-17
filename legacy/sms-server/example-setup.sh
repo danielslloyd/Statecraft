@@ -7,7 +7,7 @@ API_BASE="${API_BASE:-http://localhost:3000}"
 GAME_ID="test-game-$(date +%s)"
 
 echo "=================================="
-echo "Diplomacy SMS - Example Game Setup"
+echo "Subterfuge SMS - Example Game Setup"
 echo "=================================="
 echo ""
 echo "API Base: $API_BASE"

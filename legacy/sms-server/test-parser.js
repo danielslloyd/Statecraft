@@ -10,7 +10,7 @@ const { GameState } = require('../gameLogic.js');
 const gameState = new GameState();
 
 console.log('='.repeat(60));
-console.log('DIPLOMACY MOVE PARSER - TEST SUITE');
+console.log('SUBTERFUGE MOVE PARSER - TEST SUITE');
 console.log('='.repeat(60));
 console.log('');
 

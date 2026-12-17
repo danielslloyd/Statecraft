@@ -1,6 +1,6 @@
-# Diplomacy SMS Game Server
+# Subterfuge SMS Game Server
 
-Play Diplomacy via text messages! This server enables SMS-based gameplay where players submit moves via text and receive board updates as images.
+Play Subterfuge via text messages! This server enables SMS-based gameplay where players submit moves via text and receive board updates as images.
 
 ## Features
 
@@ -125,7 +125,7 @@ curl -X POST http://localhost:3000/api/game/add-player \
 
 ### Player Confirmation
 
-1. Each player receives: "Welcome to Diplomacy SMS! You are assigned to play as AUSTRIA in game game1. Reply Y to confirm you're ready to play."
+1. Each player receives: "Welcome to Subterfuge SMS! You are assigned to play as AUSTRIA in game game1. Reply Y to confirm you're ready to play."
 2. Players reply with "Y"
 3. Once all players confirm, the game starts automatically
 4. All players receive the initial board image and their starting units
@@ -435,7 +435,7 @@ Replace in-memory Maps with database:
 ## Advanced Features (Future Enhancements)
 
 - [ ] Automatic turn timers (e.g., 24-hour deadlines)
-- [ ] SMS-based diplomacy (secret messages between players)
+- [ ] SMS-based subterfuge (secret messages between players)
 - [ ] Game save/load functionality
 - [ ] Multiple simultaneous games
 - [ ] Turn history and replay

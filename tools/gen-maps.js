@@ -79,8 +79,8 @@ function symmetrize(adj) {
 }
 
 // ---------------------------------------------------------------------------
-// Classic Europe (Diplomacy). Seed coordinates from the original Statecraft
-// board; adjacency corrected against the standard Diplomacy map (added North
+// Classic Europe (Subterfuge). Seed coordinates from the original Statecraft
+// board; adjacency corrected against the standard Subterfuge map (added North
 // Africa, fixed Norway/Scandinavia/Atlantic sea links). Split coasts
 // (StP/Spa/Bul) are intentionally NOT modelled — see MAP_REQUIREMENTS.md.
 // ---------------------------------------------------------------------------
@@ -239,8 +239,8 @@ const EURO_UNITS = {
 }
 
 // ---------------------------------------------------------------------------
-// Classic World (Risk). 42 territories, 6 continents, standard adjacency.
-// All territories are land ('coast'/'sea' are Diplomacy concepts); sea routes
+// Classic World (Conquest). 42 territories, 6 continents, standard adjacency.
+// All territories are land ('coast'/'sea' are Subterfuge concepts); sea routes
 // exist only as graph edges and render as dashed links.
 // ---------------------------------------------------------------------------
 
@@ -365,12 +365,12 @@ function buildEuropeMap() {
     return {
         id: 'classic-europe',
         name: 'Classic Europe',
-        modes: ['diplomacy'],
+        modes: ['subterfuge'],
         width: 1080,
         height: 880,
         territories,
         edges: symmetrize(EURO_ADJ),
-        diplomacy: {
+        subterfuge: {
             powers: EURO_POWERS,
             supplyCenters,
             homeCenters: EURO_HOMES,
@@ -395,12 +395,12 @@ function buildWorldMap() {
     return {
         id: 'classic-world',
         name: 'Classic World',
-        modes: ['risk'],
+        modes: ['conquest'],
         width: 1200,
         height: 800,
         territories,
         edges: symmetrize(WORLD_ADJ),
-        risk: { continents: WORLD_CONTINENTS }
+        conquest: { continents: WORLD_CONTINENTS }
     }
 }
 

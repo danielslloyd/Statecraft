@@ -1,7 +1,7 @@
 {
-  "name": "diplomacy-sms-server",
+  "name": "subterfuge-sms-server",
   "version": "1.0.0",
-  "description": "SMS-based Diplomacy game server using Twilio",
+  "description": "SMS-based Subterfuge game server using Twilio",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -9,7 +9,7 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
-    "diplomacy",
+    "subterfuge",
     "sms",
     "twilio",
     "game"

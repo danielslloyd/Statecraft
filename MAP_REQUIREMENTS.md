@@ -1,6 +1,6 @@
 # Statecraft Map Requirements
 
-Both game modes (Diplomacy and Risk) run on the same map format: a set of
+Both game modes (Subterfuge and Conquest) run on the same map format: a set of
 **polygon territories** rendered as SVG, plus an explicit **connection graph**
 that says which territories border each other. The two layers are independent
 on purpose:
@@ -24,12 +24,12 @@ Maps are plain JSON-compatible objects registered in
 {
   id: 'classic-world',        // unique, lowercase [a-z][a-z0-9_]*
   name: 'Classic World',
-  modes: ['risk'],            // any of: 'diplomacy', 'risk'
+  modes: ['conquest'],            // any of: 'subterfuge', 'conquest'
   width: 1200, height: 800,   // coordinate space (SVG viewBox)
   territories: { <tid>: Territory, ... },
   edges: [ ['alaska','kamchatka'], ... ],
-  diplomacy: { ... },         // required iff modes includes 'diplomacy'
-  risk: { ... }               // required iff modes includes 'risk'
+  subterfuge: { ... },         // required iff modes includes 'subterfuge'
+  conquest: { ... }               // required iff modes includes 'conquest'
 }
 ```
 
@@ -58,8 +58,8 @@ territories: {
   for that visual noise; don't rely on it for dozens of edges.
 - **SHOULD**: polygons don't overlap each other. Gaps are fine (they render
   as background "ocean"); overlaps make click hit-testing ambiguous.
-- `terrain` is required for Diplomacy maps (`sea` = fleets only,
-  `land` = armies only, `coast` = both). Risk ignores terrain except that
+- `terrain` is required for Subterfuge maps (`sea` = fleets only,
+  `land` = armies only, `coast` = both). Conquest ignores terrain except that
   `sea` territories are not conquerable and need no continent.
 
 ## 3. Graph requirements
@@ -67,21 +67,21 @@ territories: {
 - **MUST**: every edge references two existing, distinct territories; no
   duplicate edges (the list is undirected — one entry per pair).
 - **MUST**: the graph is **connected** — every territory reachable from every
-  other. (For Diplomacy this includes sea territories: fleets must be able to
+  other. (For Subterfuge this includes sea territories: fleets must be able to
   reach them.)
 - **MUST**: no isolated territories (degree ≥ 1).
 - **SHOULD**: keep degree in the 2–7 range. Degree-1 territories are
   dead-end pockets (fine sparingly: Portugal, Madagascar); degree > 8 makes
   a territory dominate the map.
-- **SHOULD (Diplomacy)**: every `sea`/`coast` region belongs to a contiguous
+- **SHOULD (Subterfuge)**: every `sea`/`coast` region belongs to a contiguous
   body of water so fleets have sensible cruising routes, and every supply
   center is reachable by armies of at least two different powers — otherwise
   the map can stalemate trivially.
 
-## 4. Diplomacy layer
+## 4. Subterfuge layer
 
 ```js
-diplomacy: {
+subterfuge: {
   powers: { AUSTRIA: { name: 'Austria-Hungary', color: '#c0392b' }, ... },
   supplyCenters: ['vie', 'bud', ...],       // land/coast only
   homeCenters: { AUSTRIA: ['vie','bud','tri'], ... },
@@ -100,10 +100,10 @@ diplomacy: {
   supply center per ~2 territories overall, and neutral supply centers spread
   between powers so the opening isn't a coin flip.
 
-## 5. Risk layer
+## 5. Conquest layer
 
 ```js
-risk: {
+conquest: {
   continents: {
     europe: { name: 'Europe', bonus: 5, color: '#4a7fb5',
               territories: ['iceland', 'gbr', ...] }

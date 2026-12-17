@@ -1,7 +1,7 @@
 /**
- * Diplomacy Move Notation System for SMS
+ * Subterfuge Move Notation System for SMS
  *
- * This module defines a concise shorthand notation for all Diplomacy moves
+ * This module defines a concise shorthand notation for all Subterfuge moves
  * and provides intelligent parsing with error correction.
  *
  * NOTATION FORMATS:
