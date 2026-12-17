@@ -27,6 +27,10 @@ class SubterfugeGame {
         this.dislodged = [] // [{unit, from, options, choice}]
         this.adjustments = {} // power -> {delta, builds:[], disbands:[]}
         this.winner = null
+        this.draw = null // powers sharing a draw, strongest first, once the game ends without a winner
+        // options.yearLimit: play at most this many years, then end in a draw
+        this.lastYear = options.yearLimit ? this.year + options.yearLimit - 1 : null
+        this.botState = {} // power -> bot memory, kept in the game so saves restore it
         this.log = []
         this.lastResults = []
 
@@ -468,6 +472,10 @@ class SubterfugeGame {
                 return
             }
         }
+        if (this.lastYear && this.year >= this.lastYear) {
+            this.declareDraw('Year limit reached')
+            return
+        }
         this.adjustments = {}
         let any = false
         for (const p of this.powers) {
@@ -541,6 +549,19 @@ class SubterfugeGame {
         this.adjustments = {}
     }
 
+    // End the game now, shared by every power still holding a supply center.
+    declareDraw(reason = 'Draw agreed') {
+        if (this.phase === 'over') throw new Error('game is already over')
+        this.draw = this.powers
+            .filter(p => this.supplyCount(p) > 0)
+            .sort((a, b) => this.supplyCount(b) - this.supplyCount(a))
+        this.phase = 'over'
+        this.orders = {}
+        this.dislodged = []
+        this.adjustments = {}
+        this.log.push({ turn: this.turnLabel(), entries: [`${reason}: the game ends in a draw between ${this.draw.join(', ')}`] })
+    }
+
     // ---- persistence ----
 
     // Plain-JSON snapshot of everything except the map, adjacency and rng.
@@ -555,6 +576,10 @@ class SubterfugeGame {
         game.map = map
         game.adj = MapCore.buildAdjacency(map)
         game.rng = options.rng || Math.random
+        // saves from before year limits and draws existed
+        if (game.lastYear === undefined) game.lastYear = null
+        if (game.draw === undefined) game.draw = null
+        if (game.botState === undefined) game.botState = {}
         // retreats mutate the dislodged unit in place, so it must be the live unit
         const byId = new Map(game.units.map(u => [u.id, u]))
         for (const d of game.dislodged) d.unit = byId.get(d.unit.id) || d.unit
@@ -563,6 +588,28 @@ class SubterfugeGame {
 }
 
 // ---- bot ----
+//
+// Each turn the bot scores every unit's options (hold or move to a reachable
+// territory) by how close they bring it to supply centers worth taking, with
+// extra weight on centers of one "target" power (a weak neighbour, re-picked
+// now and then) and on guarding threatened home centers in the fall. Orders
+// are assigned greedily, then idle units support the most valuable attacks,
+// and armies stranded on islands are convoyed by their own fleets. A little
+// randomness from game.rng breaks ties so bot games differ from seed to seed.
+
+const BOT_TUNING = {
+    NEUTRAL_SC: 8,       // value of an unowned supply center
+    TARGET_SC: 7,        // value of a center held by the target power
+    OTHER_SC: 4,         // value of any other foreign center
+    DECAY: 0.75,         // value kept per step of distance
+    FALL_CAPTURE: 1.5,   // multiplier for stepping onto a center in fall
+    SPRING_CAPTURE: 0.5,
+    DEFEND_FALL: 6,      // sitting on an own threatened center in fall
+    DEFEND_SPRING: 2,
+    HOLD_BONUS: 0.3,
+    JITTER: 3,
+    RETARGET_CHANCE: 0.25 // chance per year to re-pick the target power
+}
 
 class SubterfugeBot {
     constructor(game, power) {
@@ -570,71 +617,237 @@ class SubterfugeBot {
         this.power = power
     }
 
+    // the power this bot is currently focusing on, stored in the game so it survives save/restore
+    get target() { return (this.game.botState[this.power] || {}).target || null }
+    set target(p) { this.game.botState[this.power] = { ...this.game.botState[this.power], target: p } }
+
+    rand() { return this.game.rng() }
+
     submitOrders() {
         const g = this.game
-        const claimed = new Set() // destinations already taken this turn
-        const planned = {} // territory -> planned destination
-
         const units = g.unitsOf(this.power)
-        const plans = units.map(u => ({ unit: u, path: this._pathToNearestTarget(u) }))
-        // let units with the shortest route to a target pick first
-        plans.sort((a, b) => (a.path ? a.path.length : 99) - (b.path ? b.path.length : 99))
+        if (!units.length) return
+        if (g.season === 'spring') this._updateTarget()
 
-        for (const { unit, path } of plans) {
-            // capture: standing on an unowned supply center in fall — stay put
-            const onSc = unit.territory in g.scOwner && g.scOwner[unit.territory] !== this.power
-            if (onSc && g.season === 'fall') {
-                g.setOrder(unit.id, { type: 'hold' })
-                planned[unit.territory] = unit.territory
-                continue
-            }
-            const step = path && path[1]
-            if (step && !claimed.has(step) && this._stepIsSane(unit, step, planned)) {
-                g.setOrder(unit.id, { type: 'move', to: step })
-                claimed.add(step)
-                planned[unit.territory] = step
-                continue
-            }
-            // try to support a neighbour's planned move into an adjacent spot
-            const support = this._findSupport(unit, planned)
-            if (support) {
-                g.setOrder(unit.id, { type: 'support', from: support.from, to: support.to })
-            } else {
-                g.setOrder(unit.id, { type: 'hold' })
-            }
-            planned[unit.territory] = unit.territory
+        const fall = g.season === 'fall'
+        const scValue = this._scValues()
+        const potential = { army: this._potential('army', scValue), fleet: this._potential('fleet', scValue) }
+        const threatened = this._threatenedCenters()
+        const stranded = new Set(units.filter(u => u.type === 'army' && potential.army[u.territory] === 0).map(u => u.id))
+        const strandedSpots = new Set(units.filter(u => stranded.has(u.id)).map(u => u.territory))
+
+        const scoreDest = (u, t) => {
+            let s = potential[u.type][t] || 0
+            if (scValue[t]) s += scValue[t] * (fall ? BOT_TUNING.FALL_CAPTURE : BOT_TUNING.SPRING_CAPTURE)
+            if (threatened.has(t)) s += fall ? BOT_TUNING.DEFEND_FALL : BOT_TUNING.DEFEND_SPRING
+            // fleets drift towards stranded armies so they can carry them
+            if (u.type === 'fleet' && g.map.territories[t].terrain === 'sea' &&
+                g.adj[t].some(n => strandedSpots.has(n))) s += 3
+            if (t === u.territory) s += BOT_TUNING.HOLD_BONUS
+            return s + this.rand() * BOT_TUNING.JITTER
         }
+
+        const orders = {} // unitId -> order
+        const dest = {}   // unitId -> destination territory (own territory for non-moves)
+        const claimed = new Set()
+
+        // 1. convoys for stranded armies
+        for (const u of units) {
+            if (!stranded.has(u.id)) continue
+            const plan = this._convoyPlan(u, orders, claimed, scValue, potential)
+            if (!plan) continue
+            orders[u.id] = { type: 'move', to: plan.to }
+            dest[u.id] = plan.to
+            claimed.add(plan.to)
+            for (const f of plan.fleets) {
+                orders[f.id] = { type: 'convoy', from: u.territory, to: plan.to }
+                dest[f.id] = f.territory
+                claimed.add(f.territory)
+            }
+        }
+
+        // 2. greedy assignment over all (unit, destination) options
+        const options = []
+        for (const u of units) {
+            if (orders[u.id]) continue
+            for (const t of [u.territory, ...g.adj[u.territory].filter(t => g.canReach(u, t))]) {
+                options.push({ u, t, score: scoreDest(u, t) })
+            }
+        }
+        options.sort((a, b) => b.score - a.score)
+        const holdScore = {}
+        for (const o of options) if (o.t === o.u.territory) holdScore[o.u.id] = o.score
+        const chosenScore = {}
+
+        let progress = true
+        while (progress) {
+            progress = false
+            for (const o of options) {
+                const { u, t } = o
+                if (orders[u.id] || claimed.has(t)) continue
+                if (t !== u.territory) {
+                    const occ = g.unitAt(t)
+                    if (occ && occ.power === this.power) {
+                        // only follow an own unit that is already leaving, and never swap places
+                        const leaving = orders[occ.id] && orders[occ.id].type === 'move'
+                        if (!leaving || orders[occ.id].to === u.territory) continue
+                    }
+                }
+                orders[u.id] = t === u.territory ? { type: 'hold' } : { type: 'move', to: t }
+                dest[u.id] = t
+                chosenScore[u.id] = o.score
+                claimed.add(t)
+                progress = true
+                break
+            }
+        }
+        // anything left (all options blocked) holds
+        for (const u of units) {
+            if (!orders[u.id]) { orders[u.id] = { type: 'hold' }; dest[u.id] = u.territory; chosenScore[u.id] = holdScore[u.id] || 0 }
+        }
+
+        // 3. turn low-value orders into supports for contested moves
+        const attacks = units
+            .filter(u => orders[u.id].type === 'move' && !orders[u.id].viaConvoy && g.canReach(u, orders[u.id].to))
+            .map(u => {
+                const to = orders[u.id].to
+                const occ = g.unitAt(to)
+                const enemyHere = occ && occ.power !== this.power
+                const contested = g.units.some(e => e.power !== this.power && g.canReach(e, to))
+                const worth = (enemyHere ? 6 : contested ? 3 : 0) + (scValue[to] || 0) * 0.5
+                return { u, to, worth, need: enemyHere ? 1 + this._enemyHelpers(to, occ) : contested ? 1 : 0 }
+            })
+            .filter(a => a.worth > 0 && a.need > 0)
+            .sort((a, b) => b.worth - a.worth)
+        const supportCount = {}
+        for (const a of attacks) {
+            for (const s of units) {
+                if ((supportCount[a.u.id] || 0) >= a.need) break
+                if (s.id === a.u.id || orders[s.id].type === 'convoy' || orders[s.id].type === 'support') continue
+                if (!g.canReach(s, a.to)) continue
+                // a unit gives up its own plan only for something worth more
+                const own = (chosenScore[s.id] || 0) - (orders[s.id].type === 'move' ? 0 : 1)
+                if (orders[s.id].type === 'move' && scValue[orders[s.id].to]) continue
+                if (s.territory in g.scOwner && g.scOwner[s.territory] !== this.power && fall) continue
+                if (own > a.worth + (potential[s.type][s.territory] || 0)) continue
+                if (orders[s.id].type === 'move') claimed.delete(orders[s.id].to)
+                orders[s.id] = { type: 'support', from: a.u.territory, to: a.to }
+                supportCount[a.u.id] = (supportCount[a.u.id] || 0) + 1
+            }
+        }
+        // leftover holders back up threatened neighbours that are holding
+        for (const s of units) {
+            if (orders[s.id].type !== 'hold' || threatened.has(s.territory)) continue
+            const friend = units.find(f => f.id !== s.id && threatened.has(f.territory) &&
+                orders[f.id].type === 'hold' && g.canReach(s, f.territory))
+            if (friend) orders[s.id] = { type: 'support', from: friend.territory, to: friend.territory }
+        }
+
+        for (const u of units) g.setOrder(u.id, orders[u.id])
     }
 
-    _pathToNearestTarget(unit) {
+    // Supply center -> value of taking it (0 for own centers).
+    _scValues() {
         const g = this.game
-        const targets = Object.keys(g.scOwner).filter(sc => g.scOwner[sc] !== this.power)
-        let best = null
-        for (const target of targets) {
-            if (!g.canOccupy(unit.type, target)) continue
-            const path = MapCore.shortestPath(g.adj, unit.territory, target,
-                t => g.canOccupy(unit.type, t))
-            if (path && (!best || path.length < best.length)) best = path
+        const out = {}
+        for (const [sc, owner] of Object.entries(g.scOwner)) {
+            if (owner === this.power) continue
+            out[sc] = owner === null ? BOT_TUNING.NEUTRAL_SC : owner === this.target ? BOT_TUNING.TARGET_SC : BOT_TUNING.OTHER_SC
         }
+        return out
+    }
+
+    // territory -> best (value * DECAY^distance) over centers this unit type can reach
+    _potential(type, scValue) {
+        const g = this.game
+        const best = {}
+        for (const [sc, value] of Object.entries(scValue)) {
+            if (!g.canOccupy(type, sc)) continue
+            const dist = { [sc]: 0 }
+            const queue = [sc]
+            while (queue.length) {
+                const cur = queue.shift()
+                const v = value * Math.pow(BOT_TUNING.DECAY, dist[cur])
+                if (!(cur in best) || v > best[cur]) best[cur] = v
+                for (const n of g.adj[cur]) {
+                    if (n in dist || !g.canOccupy(type, n)) continue
+                    dist[n] = dist[cur] + 1
+                    queue.push(n)
+                }
+            }
+        }
+        for (const t of Object.keys(g.map.territories)) if (!(t in best)) best[t] = 0
         return best
     }
 
-    _stepIsSane(unit, step, planned) {
+    // own supply centers an enemy unit could move into this turn
+    _threatenedCenters() {
         const g = this.game
-        if (!g.canReach(unit, step)) return false
-        const occ = g.unitAt(step)
-        // don't bump into our own unit unless it's planned to vacate
-        if (occ && occ.power === this.power && (!planned[step] || planned[step] === step)) return false
-        return true
+        const out = new Set()
+        for (const [sc, owner] of Object.entries(g.scOwner)) {
+            if (owner !== this.power) continue
+            if (g.units.some(e => e.power !== this.power && g.canReach(e, sc))) out.add(sc)
+        }
+        return out
     }
 
-    _findSupport(unit, planned) {
+    // enemy units (other than the defender) that could support the defender's hold
+    _enemyHelpers(tid, defender) {
         const g = this.game
-        for (const [from, to] of Object.entries(planned)) {
-            if (from === to) continue
-            if (from !== unit.territory && g.canReach(unit, to)) return { from, to }
+        return g.units.filter(e => e.power === defender.power && e.id !== defender.id && g.canReach(e, tid)).length
+    }
+
+    // Pick a weak, nearby power to focus on; keep it for a while once chosen.
+    _updateTarget() {
+        const g = this.game
+        const alive = g.powers.filter(p => p !== this.power && g.supplyCount(p) > 0)
+        if (this.target && alive.includes(this.target) && this.rand() > BOT_TUNING.RETARGET_CHANCE) return
+        const mine = g.unitsOf(this.power)
+        let best = null
+        let bestScore = -Infinity
+        for (const p of alive) {
+            let near = 0
+            for (const [sc, owner] of Object.entries(g.scOwner)) {
+                if (owner !== p) continue
+                if (mine.some(u => u.territory === sc || g.adj[u.territory].includes(sc) ||
+                    g.adj[u.territory].some(n => g.adj[n].includes(sc)))) near++
+            }
+            if (!near) continue
+            const score = near * 2 - g.supplyCount(p) + this.rand() * 3
+            if (score > bestScore) { bestScore = score; best = p }
         }
-        return null
+        this.target = best
+    }
+
+    // Convoy a stranded army to the best coastal destination its own idle
+    // fleets can chain to. Returns { to, fleets } or null.
+    _convoyPlan(army, orders, claimed, scValue, potential) {
+        const g = this.game
+        const isOwnSeaFleet = t => {
+            const f = g.unitAt(t)
+            return f && f.power === this.power && f.type === 'fleet' &&
+                g.map.territories[t].terrain === 'sea' && !orders[f.id]
+        }
+        const prev = {}
+        const queue = g.adj[army.territory].filter(isOwnSeaFleet)
+        queue.forEach(t => { prev[t] = null })
+        let best = null
+        while (queue.length) {
+            const sea = queue.shift()
+            for (const n of g.adj[sea]) {
+                const terr = g.map.territories[n].terrain
+                if (terr === 'sea' && !(n in prev) && isOwnSeaFleet(n)) { prev[n] = sea; queue.push(n) }
+                if (terr !== 'coast' || n === army.territory || claimed.has(n)) continue
+                const occ = g.unitAt(n)
+                if (occ && occ.power === this.power) continue
+                const score = (scValue[n] || 0) + (potential.army[n] || 0) + this.rand() * BOT_TUNING.JITTER
+                if (score > 0 && (!best || score > best.score)) best = { to: n, via: sea, score }
+            }
+        }
+        if (!best) return null
+        const fleets = []
+        for (let s = best.via; s !== null; s = prev[s]) fleets.push(g.unitAt(s))
+        return { to: best.to, fleets }
     }
 
     submitRetreats() {
@@ -680,5 +893,5 @@ class SubterfugeBot {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { SubterfugeGame, SubterfugeBot }
+    module.exports = { SubterfugeGame, SubterfugeBot, BOT_TUNING }
 }

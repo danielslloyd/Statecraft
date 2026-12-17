@@ -136,39 +136,67 @@ console.log('== subterfuge adjudication ==')
 
 // ---- subterfuge full game ----
 
-console.log('== subterfuge bot game ==')
+console.log('== subterfuge bot games ==')
 {
-    const g = new SubterfugeGame(europeMap, { rng: seededRng(42) })
-    const bots = g.powers.map(p => new SubterfugeBot(g, p))
-    let steps = 0
-    while (!g.winner && g.year < 1931 && steps++ < 500) {
-        if (g.phase === 'orders') {
-            bots.forEach(b => b.submitOrders())
-            g.resolve()
-        } else if (g.phase === 'retreats') {
-            bots.forEach(b => b.submitRetreats())
-            g.resolveRetreats()
-        } else if (g.phase === 'builds') {
-            bots.forEach(b => b.submitAdjustments())
-            g.resolveBuilds()
-        } else break
-
-        // invariants (during retreats a dislodged unit legitimately shares
-        // its territory with the attacker until it retreats)
-        if (g.phase !== 'retreats') {
-            const seen = new Set()
-            for (const u of g.units) {
-                assert(!seen.has(u.territory), `two units in ${u.territory} (${g.turnLabel()})`)
-                seen.add(u.territory)
-                assert(g.canOccupy(u.type, u.territory), `${u.type} illegally in ${u.territory}`)
+    const playSub = (seed, options = {}) => {
+        const g = new SubterfugeGame(europeMap, { rng: seededRng(seed), ...options })
+        const bots = g.powers.map(p => new SubterfugeBot(g, p))
+        let steps = 0
+        while (g.phase !== 'over' && g.year < 1951 && steps++ < 1000) {
+            if (g.phase === 'orders') {
+                bots.forEach(b => b.submitOrders())
+                g.resolve()
+            } else if (g.phase === 'retreats') {
+                bots.forEach(b => b.submitRetreats())
+                g.resolveRetreats()
+            } else if (g.phase === 'builds') {
+                bots.forEach(b => b.submitAdjustments())
+                g.resolveBuilds()
             }
+
+            // invariants (during retreats a dislodged unit legitimately shares
+            // its territory with the attacker until it retreats)
+            if (g.phase !== 'retreats') {
+                const seen = new Set()
+                for (const u of g.units) {
+                    assert(!seen.has(u.territory), `two units in ${u.territory} (${g.turnLabel()})`)
+                    seen.add(u.territory)
+                    assert(g.canOccupy(u.type, u.territory), `${u.type} illegally in ${u.territory}`)
+                }
+            }
+            const totalSCs = Object.values(g.scOwner).filter(Boolean).length
+            assert(totalSCs <= Object.keys(g.scOwner).length, 'SC bookkeeping broken')
         }
-        const totalSCs = Object.values(g.scOwner).filter(Boolean).length
-        assert(totalSCs <= Object.keys(g.scOwner).length, 'SC bookkeeping broken')
+        return g
     }
-    const counts = g.powers.map(p => `${p}:${g.supplyCount(p)}`).join(' ')
-    console.log(`  reached ${g.turnLabel()} in ${steps} steps; winner=${g.winner || 'none'}; ${counts}`)
-    assert(steps > 10, 'game should progress')
+
+    // bots should play to a solo win, not a permanent stalemate
+    const seeds = [1, 2, 3, 4, 5, 6]
+    const games = seeds.map(seed => playSub(seed))
+    const wins = games.filter(g => g.winner)
+    for (const g of wins) {
+        assert(g.supplyCount(g.winner) >= europeMap.subterfuge.victorySupplyCenters, 'winner lacks a majority')
+        assert(g.phase === 'over', 'won game should be over')
+    }
+    assert(wins.length >= seeds.length - 1, `expected bot games to end in a win, got ${wins.length}/${seeds.length}`)
+    const summary = games.map(g => g.winner ? `${g.winner} ${g.year}` : `none by ${g.year}`).join(', ')
+    console.log(`  ${wins.length}/${seeds.length} games won: ${summary}`)
+
+    // year limit: the game stops after the last fall and is drawn
+    const limited = playSub(1, { yearLimit: 3 })
+    assert(limited.phase === 'over' && !limited.winner, 'year-limited game should end without a winner')
+    assert(limited.year === 1903 && limited.season === 'fall', `limited game ended at ${limited.turnLabel()}`)
+    assert(limited.draw && limited.draw.length > 1, 'draw should list the surviving powers')
+    const counts = limited.draw.map(p => limited.supplyCount(p))
+    assert(counts.every((c, i) => c > 0 && (i === 0 || counts[i - 1] >= c)), 'draw should list survivors, strongest first')
+    let threw = false
+    try { limited.declareDraw() } catch (e) { threw = true }
+    assert(threw, 'declaring a draw on a finished game should throw')
+
+    // a draw can be declared at any time
+    const early = new SubterfugeGame(europeMap, { rng: seededRng(9) })
+    early.declareDraw()
+    assert(early.phase === 'over' && early.draw.length === early.powers.length, 'opening draw should include every power')
 }
 
 // ---- conquest full game ----
@@ -227,6 +255,15 @@ console.log('== persistence ==')
     const botsB = b.powers.map(p => new SubterfugeBot(b, p))
     for (let i = 0; i < 12; i++) { stepSub(a, botsA); stepSub(b, botsB) }
     assert(JSON.stringify(a.serialize()) === JSON.stringify(b.serialize()), 'restored subterfuge game diverged')
+
+    // saves made before year limits existed still load and play on
+    const old = a.serialize()
+    delete old.lastYear
+    delete old.draw
+    delete old.botState
+    const legacySave = SubterfugeGame.restore(europeMap, old)
+    assert(legacySave.lastYear === null && legacySave.draw === null, 'old save should restore with no year limit')
+    stepSub(legacySave, legacySave.powers.map(p => new SubterfugeBot(legacySave, p)))
 
     // Conquest: same idea, including a finished game's winner
     const players = ['Red', 'Blue', 'Green'].map(name => ({ name, color: '#888', isBot: true }))

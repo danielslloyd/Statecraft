@@ -4,7 +4,8 @@ Two grand-strategy board-game modes in one vanilla-JS app, playable on
 **arbitrary polygon maps** with an explicit **connection graph**:
 
 - **Subterfuge** — 7 powers, simultaneous orders, supports, convoys, retreats
-  and winter builds. First to a majority of supply centers wins.
+  and winter builds. First to a majority of supply centers wins; games can
+  also end in a draw, by a year limit set on the menu or by ending it early.
 - **Conquest** — territory deal, reinforcements, continent bonuses, card sets,
   3v2 dice combat, fortify. Last player standing wins.
 

@@ -172,7 +172,8 @@ function populateMenu() {
     document.getElementById('start-subterfuge').onclick = () => {
         const map = window.STATECRAFT_MAPS[subMapSel.value]
         const humanPower = powerSel.value || null
-        startNew('subterfuge', map, () => new SubterfugeUI(app, map, { humanPower }))
+        const yearLimit = +document.getElementById('sub-length').value || null
+        startNew('subterfuge', map, () => new SubterfugeUI(app, map, { humanPower, yearLimit }))
     }
 
     document.getElementById('start-conquest').onclick = () => {
